@@ -1308,7 +1308,7 @@ async function importData(file){
   const ops = [];
   if (obj.settings) ops.push(["config", "settings", obj.settings]);
   if (obj.vacbook) ops.push(["config", "vacbook", obj.vacbook]);
-  for (const [c, docs] of Object.entries(obj.collections)) if (COLLS.includes(c)) for (const d of docs) if (d && d.id) ops.push([c, d.id, d.data || {}]);
+  for (const [c, docs] of Object.entries(obj.collections)) if (COLLS.includes(c)) for (const d of docs) if (d && d.id){ const data = { ...(d.data || {}) }; if (c === "personnel" && "roic" in data){ ops.push(["roic", d.id, { roic: data.roic ?? "" }]); delete data.roic; } ops.push([c, d.id, data]); }
   try {
     for (let i = 0; i < ops.length; i += 400){
       const b = FB.fs.writeBatch(FB.db);
@@ -1329,11 +1329,21 @@ const lsDel = k => { try { localStorage.removeItem(k); } catch(e){} };
 const fsErr = err => ({ code: err && err.code === "permission-denied" ? "invalid_argument" : err && err.code === "resource-exhausted" ? "quota_exceeded" : "unavailable", message: err && err.message });
 const guard = p => p.catch(err => { throw fsErr(err); });
 function snapDoc(sn){ return { id:sn.id, exists:sn.exists(), data:() => sn.data(), metadata:sn.metadata }; }
+/* ROIC numbers are Admin-only: they live in roic/{memberId}, never on the member record that everyone can read */
+const roicMap = new Map();
+const mergeRoic = () => { if (isAdmin) state.personnel.forEach(p => { if (roicMap.has(p.id)) p.roic = roicMap.get(p.id); }); };
+async function roicSplit(ref, d, write){
+  if (ref.path.split("/")[0] !== "personnel" || !d || !("roic" in d)) return write(d);
+  const { roic, ...rest } = d;
+  if (Object.keys(rest).length) await write(rest);
+  if (isAdmin) await FB.fs.setDoc(FB.fs.doc(FB.db, "roic", ref.id), { roic: roic ?? "" });
+}
 function wrapDoc(ref){
   const F = FB.fs;
   return { id:ref.id, path:ref.path,
     get: async () => snapDoc(await F.getDoc(ref)),
-    set: d => guard(F.setDoc(ref, clean(d))), update: d => guard(F.updateDoc(ref, clean(d))), delete: () => guard(F.deleteDoc(ref)),
+    set: d => guard(roicSplit(ref, d, x => F.setDoc(ref, clean(x)))), update: d => guard(roicSplit(ref, d, x => F.updateDoc(ref, clean(x)))),
+    delete: () => guard(F.deleteDoc(ref).then(() => isAdmin && ref.path.split("/")[0] === "personnel" ? F.deleteDoc(F.doc(FB.db, "roic", ref.id)) : null)),
     onSnapshot: (n, e) => F.onSnapshot(ref, sn => n(snapDoc(sn)), err => e && e(fsErr(err))) };
 }
 function wrapColl(path){
@@ -1407,9 +1417,10 @@ async function startSession(u){
   let firstSet = true;
   db.doc("config/settings").onSnapshot(s => { state.settings = s.exists ? s.data() : null; if (firstSet && s.exists){ firstSet = false; staffDate = homeDate(); vacSel = homeDate(); } if (!s.metadata.fromCache) done("settings"); later(); }, fail("settings"));
   db.doc("config/vacbook").onSnapshot(s => { state.vacbook = s.exists ? s.data() : null; later(); }, () => {});
-  COLLS.forEach(c => db.collection(c).onSnapshot(s => { state[c] = s.docs.map(d => ({ id:d.id, ...d.data() })); if (!s.metadata.fromCache) done(c); later(); }, fail(c)));
+  COLLS.forEach(c => db.collection(c).onSnapshot(s => { state[c] = s.docs.map(d => ({ id:d.id, ...d.data() })); if (c === "personnel") mergeRoic(); if (!s.metadata.fromCache) done(c); later(); }, fail(c)));
   if (isAdmin){
     db.collection("access").onSnapshot(s => { state.access = s.docs.map(d => ({ id:d.id, ...d.data() })); later(); }, () => {});
+    db.collection("roic").onSnapshot(s => { roicMap.clear(); s.docs.forEach(d => roicMap.set(d.id, d.data().roic)); mergeRoic(); later(); }, () => {});
   }
 }
 (async () => {
