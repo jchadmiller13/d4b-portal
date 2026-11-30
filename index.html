@@ -1023,7 +1023,7 @@ function vScenarios(){
     <div class="tools">${pill(scRankShort(s.rank), "info")}${pill(s.kind || "Other", "")}</div>
     ${s.desc ? `<div class="scd clip">${esc(s.desc)}</div>` : ""}
     ${scLinks(s) ? `<div class="tools">${scLinks(s)}</div>` : ""}
-    <div class="mf" style="align-items:center"><span class="hint">${s.updated && s.updated !== s.added ? "Updated" : "Added"} ${scWhen(s)}</span><div class="tools"><button class="btn sm" data-a="scopen" data-id="${esc(s.id)}">Open</button>${canWrite ? `<button class="btn sm" data-a="scedit" data-id="${esc(s.id)}">Edit</button>` : ""}</div></div>
+    <div class="mf" style="align-items:center"><span class="hint">${s.updated && s.updated !== s.added ? "Updated" : "Added"} ${scWhen(s)}</span><div class="tools"><button class="btn sm" data-a="scopen" data-id="${esc(s.id)}">Open</button>${scOutBtns(s.id, true)}${canWrite ? `<button class="btn sm" data-a="scedit" data-id="${esc(s.id)}">Edit</button>` : ""}</div></div>
   </section>`).join("")}</div>` : `<section class="panel">${empty(state.scenarios.length ? "Nothing matches." : "No assessment scenarios yet." + (canWrite ? " Tap Add scenario to post the first one." : ""))}</section>`}`;
 }
 function openScenario(id){
@@ -1033,7 +1033,7 @@ function openScenario(id){
     <div class="tools">${pill(scRankShort(s.rank), "info")}${pill(s.kind || "Other", "")}<span class="hint">${scWhen(s)}</span></div>
     ${s.desc ? `<div class="scd">${esc(s.desc)}</div>` : ""}
     ${scLinks(s) ? `<div class="fhead">Files and links</div><div class="tools">${scLinks(s)}</div>` : ""}
-    <div class="mf"><div>${canWrite ? `<button class="btn" data-a="scedit" data-id="${esc(s.id)}">Edit</button>` : ""}</div><button class="btn pri" data-a="close">Close</button></div>`, true);
+    <div class="mf"><div class="tools">${scOutBtns(s.id)}${canWrite ? `<button class="btn" data-a="scedit" data-id="${esc(s.id)}">Edit</button>` : ""}</div><button class="btn pri" data-a="close">Close</button></div>`, true);
 }
 function editScenario(id){
   const s = id ? state.scenarios.find(x => x.id === id) : null; if (id && !s) return;
@@ -1090,6 +1090,46 @@ async function delScenario(btn){
   try { await db.collection("scenarios").doc(c.id).delete(); closeModal(); toast("Deleted. Files in the Drive folder are not touched."); }
   catch(e){ btn.disabled = false; $("#scErr").textContent = writeErr(e); }
 }
+/* Print or download one scenario: a clean page with the title, rank, type, text and links */
+function scDocHtml(s){
+  const links = (s.links || []).filter(l => safeUrl(l.url));
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(s.title)}</title><style>
+body{font:12pt/1.45 Georgia,"Times New Roman",serif;color:#111;margin:0.8in;max-width:7in}
+.org{font:600 9pt Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#b3261e;border-bottom:2px solid #b3261e;padding-bottom:4pt;margin-bottom:12pt}
+h1{font:700 18pt Arial,sans-serif;margin:0 0 4pt}
+.meta{font:10pt Arial,sans-serif;color:#555;margin-bottom:14pt}
+.body{white-space:pre-wrap}
+h2{font:700 11pt Arial,sans-serif;text-transform:uppercase;letter-spacing:.05em;margin:18pt 0 4pt}
+ul{margin:0;padding-left:18pt} a{color:#111}
+@page{margin:0.6in} @media print{body{margin:0}}
+</style></head><body>
+<div class="org">TFD District 4-B · Assessment Scenarios</div>
+<h1>${esc(s.title)}</h1>
+<div class="meta">${esc(s.rank || "All ranks")} · ${esc(s.kind || "Other")}${scWhen(s) ? " · " + scWhen(s) : ""}</div>
+${s.desc ? `<div class="body">${esc(s.desc)}</div>` : ""}
+${links.length ? `<h2>Files and links</h2><ul>${links.map(l => `<li>${esc(l.name || "File")}: <a href="${esc(safeUrl(l.url))}">${esc(safeUrl(l.url))}</a></li>`).join("")}</ul>` : ""}
+</body></html>`;
+}
+function scPrint(id){
+  const s = state.scenarios.find(x => x.id === id); if (!s) return;
+  const html = scDocHtml(s).replace("</body>", `<script>window.onload=()=>{setTimeout(()=>window.print(),300)}<\/script></body>`);
+  const w = window.open("", "_blank");
+  if (w){ w.document.open(); w.document.write(html); w.document.close(); return; }
+  /* pop-ups blocked: print from a hidden frame instead */
+  const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  document.body.appendChild(fr); fr.contentDocument.open(); fr.contentDocument.write(scDocHtml(s)); fr.contentDocument.close();
+  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); }, 300);
+}
+/* Word opens this .doc (an HTML page saved with Word's type) */
+function scDownload(id){
+  const s = state.scenarios.find(x => x.id === id); if (!s) return;
+  const html = scDocHtml(s).replace("<html>", `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">`);
+  const name = (String(s.title).replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Scenario") + ".doc";
+  const url = URL.createObjectURL(new Blob(["﻿", html], { type:"application/msword" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const scOutBtns = (id, sm) => `<button class="btn${sm?" sm":""}" data-a="scprint" data-id="${esc(id)}">Print</button><button class="btn${sm?" sm":""}" data-a="scdown" data-id="${esc(id)}">Download</button>`;
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-a]"); if (!el) return;
   const a = el.dataset.a;
@@ -1097,6 +1137,8 @@ document.addEventListener("click", e => {
   else if (a === "scadd") editScenario(null);
   else if (a === "scedit") editScenario(el.dataset.id);
   else if (a === "scopen") openScenario(el.dataset.id);
+  else if (a === "scprint") scPrint(el.dataset.id);
+  else if (a === "scdown") scDownload(el.dataset.id);
   else if (a === "scsave") saveScenario(el);
   else if (a === "scdel") delScenario(el);
   else if (a === "sclinkadd"){ scReadLinks(); modalCtx.sc.links.push({ name:"", url:"" }); scLinkList(); }
