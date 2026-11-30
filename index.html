@@ -494,6 +494,7 @@ function openForm(coll, doc, defaults){
   modalCtx.priv = !!priv;
   const renderF = (pre, src) => ([k,label,type,o={}]) => {
     if (type === "head") return `<div class="fhead">${esc(label)}</div>`;
+    if (k === "roic" && !isAdmin) return "";
     const v = src[k] ?? "", id = pre+k, cls = (o.full || type === "textarea") ? ' class="full"' : "";
     let input;
     if (type === "select"){
