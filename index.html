@@ -361,7 +361,7 @@ function staffFor(d){
   lo.alt.forEach((v,i) => altOf.set(v.name, i+1));
   lo.off.concat(lo.extra, lo.flex, lo.other).forEach(v => off.set(v.name, { why: leaveLabel(v), src:"vac", note: v.note || "" }));
   const ex = state.staffing.filter(x => x.date === d);
-  ex.filter(x => KINDS[x.kind] < 0).forEach(x => off.set(x.name, { why: x.kind, src:"ex", id:x.id }));
+  ex.filter(x => KINDS[x.kind] < 0).forEach(x => off.set(x.name, { why: x.kind, src:"ex", id:x.id, note: x.note || "" }));
   const rows = [];
   const moves = new Map(ex.filter(x => x.kind === "Temporary move" && x.station).map(x => [x.name, x]));
   state.personnel.filter(p => p.shift === sh).forEach(p => {
@@ -662,7 +662,7 @@ function offGroups(d, sf){
     other.forEach(r => { const k = key(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const rank = k => { const i = ORDER.indexOf(k); return i < 0 ? 99 : i; };
     const keys = [...groups.keys()].sort((x,y) => rank(x) - rank(y) || x.localeCompare(y));
-    h += grp(`Other changes`, other.length, keys.map(k => box(esc(k), groups.get(k).length, groups.get(k).map(r => item(r.name, r.moved && r.on ? `Moved ${r.moved} → ${r.station}` : r.status, r.on ? "info" : "warn", r.status === "Duty exchange" ? r.note : "")).join(""))).join(""));
+    h += grp(`Other changes`, other.length, keys.map(k => box(esc(k), groups.get(k).length, groups.get(k).map(r => item(r.name, r.moved && r.on ? `Moved ${r.moved} → ${r.station}` : r.status, r.on ? "info" : "warn", ["Duty exchange","Detail out"].includes(r.status) ? r.note : "")).join(""))).join(""));
   }
   return h;
 }
