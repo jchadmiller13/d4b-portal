@@ -1403,18 +1403,20 @@ route();
 /* ---------- access list (admin) ---------- */
 const ROLE_LABEL = { viewer:"Viewer", editor:"Editor", admin:"Admin" };
 let me = { email:"", role:"" };
-state.access = [];
+state.access = []; state.logins = {};
+/* last confirmed sign-in for the access list (Admins only) */
+const lastIn = e => { const l = state.logins[e]; if (!l || !l.last) return pill("Not yet","warn"); const d = new Date(l.last); return pill(`${MON[d.getMonth()]} ${d.getDate()} · ${pad(d.getHours())}${pad(d.getMinutes())}`,"ok"); };
 function vAccess(){
   const list = state.access.slice().sort((a,b) => (a.name||a.id).localeCompare(b.name||b.id));
   const onList = new Set(list.map(a => a.id));
   const missing = state.personnel.filter(p => p.email && !onList.has(p.email.toLowerCase()));
-  return `<section class="panel"><h3>Who can sign in · ${list.length}</h3>
-    <div class="hint"><b>Viewer</b> can see everything. <b>Editor</b> can also add leave requests. <b>Admin</b> can also approve leave, log staffing changes and moves, add training, assignments and reports, edit the roster, manage this list and load data. The first time, each person taps "Create your password" on the sign-in page using the email listed here.<br><b>Access follows the Roster automatically:</b> the Captain (FD-03) on Car 644 is an Admin, other Captains are Editors, and everyone else is a Viewer. A change made here is put back the next time an Admin opens the portal, so change the member's rank or company on the Roster instead.</div>
+  return `<section class="panel"><h3>Who can sign in · ${list.length} · ${list.filter(a => (state.logins[a.id]||{}).last).length} signed in</h3>
+    <div class="hint"><b>Viewer</b> can see everything. <b>Editor</b> can also add leave requests. <b>Admin</b> can also approve leave, log staffing changes and moves, add training, assignments and reports, edit the roster, manage this list and load data. The first time, each person taps "Create your password" on the sign-in page using the email listed here.<br><b>Access follows the Roster automatically:</b> the Captain (FD-03) on Car 644 is an Admin, other Captains are Editors, and everyone else is a Viewer. A change made here is put back the next time an Admin opens the portal, so change the member's rank or company on the Roster instead.<br><b>Last sign-in</b> is the last time each person opened the portal after confirming their email. <b>Not yet</b> means they haven't finished signing up, or haven't opened the portal since this was added on Nov 30, 2026.</div>
     <form class="form" id="accForm"><label for="acc_e">Email<input id="acc_e" type="email" placeholder="name@cityoftulsa.org"></label><label for="acc_n">Name<input id="acc_n"></label><label for="acc_r">Access<select id="acc_r"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></label></form>
     <div class="tools"><button class="btn pri" data-a="accadd">Add person</button>${missing.length ? `<button class="btn" data-a="accall">Add ${missing.length} roster member${missing.length>1?"s":""} as Viewers</button>` : ""}</div>
     <div class="err" id="accErr"></div>
-    <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead><tbody>
-    ${list.map((a,i) => `<tr><td>${esc(a.name||"")}</td><td>${esc(a.id)}</td><td>${a.id === me.email ? pill(ROLE_LABEL[a.role]||a.role,"info") : `<select id="accr_${i}" data-email="${esc(a.id)}" class="inline" aria-label="Access for ${esc(a.id)}">${["viewer","editor","admin"].map(r=>`<option value="${r}"${r===a.role?" selected":""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`}</td><td>${a.id === me.email ? `<span class="hint">You</span>` : `<button class="btn sm danger" data-a="accdel" data-email="${esc(a.id)}">Remove</button>`}</td></tr>`).join("")}
+    <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Last sign-in</th><th>Access</th><th></th></tr></thead><tbody>
+    ${list.map((a,i) => `<tr><td>${esc(a.name||"")}</td><td>${esc(a.id)}</td><td>${lastIn(a.id)}</td><td>${a.id === me.email ? pill(ROLE_LABEL[a.role]||a.role,"info") : `<select id="accr_${i}" data-email="${esc(a.id)}" class="inline" aria-label="Access for ${esc(a.id)}">${["viewer","editor","admin"].map(r=>`<option value="${r}"${r===a.role?" selected":""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`}</td><td>${a.id === me.email ? `<span class="hint">You</span>` : `<button class="btn sm danger" data-a="accdel" data-email="${esc(a.id)}">Remove</button>`}</td></tr>`).join("")}
     </tbody></table></div></section>`;
 }
 /* access follows the roster: the Captain (FD-03) on Car 644 is Admin, other Captains are Editors, everyone else is a Viewer.
@@ -1561,6 +1563,8 @@ async function startSession(u){
   try { const sn = await FB.fs.getDoc(FB.fs.doc(FB.db, "access", email)); acc = sn.exists() ? sn.data() : null; } catch(e){ acc = null; }
   if (!acc){ lockedView(`<h2>Not on the access list</h2><div class="hint">You're signed in as <b>${esc(email)}</b>, but this address hasn't been given access. Ask the district chief to add it, then reload this page.</div><button class="btn" data-a="signout">Sign out</button>`); return; }
   me = { email, role: acc.role || "viewer" };
+  /* sign-in tracker: only reached after the email is confirmed and the person is on the access list */
+  FB.fs.setDoc(FB.fs.doc(FB.db, "logins", email), { last: Date.now(), name: acc.name || "" }).catch(() => {});
   canWrite = me.role === "editor" || me.role === "admin"; isAdmin = me.role === "admin";
   document.body.classList.toggle("ro", !canWrite);
   document.body.classList.toggle("na", !isAdmin);
@@ -1579,6 +1583,7 @@ async function startSession(u){
   if (isAdmin){
     db.collection("access").onSnapshot(s => { state.access = s.docs.map(d => ({ id:d.id, ...d.data() })); later(); }, () => {});
     db.collection("roic").onSnapshot(s => { roicMap.clear(); s.docs.forEach(d => roicMap.set(d.id, d.data().roic)); mergeRoic(); later(); }, () => {});
+    db.collection("logins").onSnapshot(s => { state.logins = {}; s.docs.forEach(d => state.logins[d.id] = d.data()); later(); }, () => {});
   }
 }
 (async () => {
