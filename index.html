@@ -84,10 +84,11 @@ body.locked nav,body.locked #bmeta{display:none}
 .g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .g3{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 .tiles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-/* Dashboard top: three tiles and three panels, all the same size, three across */
-.six{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
+/* Dashboard top: three short tiles (On duty, Off, Weather), then three panels of equal height, three across */
+.six{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto}
 .six>.tile,.six>.panel{min-width:0;height:100%}
 @media (max-width:900px){.six{grid-template-columns:1fr;grid-auto-rows:auto}}
+@media (min-width:901px){.six>.tile{min-height:146px}}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .panel .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .panel .ph a{font-size:13px;color:var(--info)}
@@ -1504,13 +1505,13 @@ function wrapDoc(ref){
     get: async () => snapDoc(await F.getDoc(ref)),
     set: d => guard(roicSplit(ref, d, x => F.setDoc(ref, clean(x)))), update: d => guard(roicSplit(ref, d, x => F.updateDoc(ref, clean(x)))),
     delete: () => guard(F.deleteDoc(ref).then(() => isAdmin && ref.path.split("/")[0] === "personnel" ? F.deleteDoc(F.doc(FB.db, "roic", ref.id)) : null)),
-    onSnapshot: (n, e) => F.onSnapshot(ref, sn => n(snapDoc(sn)), err => e && e(fsErr(err))) };
+    onSnapshot: (n, e) => F.onSnapshot(ref, { includeMetadataChanges:true }, sn => n(snapDoc(sn)), err => e && e(fsErr(err))) };
 }
 function wrapColl(path){
   const F = FB.fs, cref = F.collection(FB.db, path);
   return { path,
     doc: id => wrapDoc(id ? F.doc(cref, id) : F.doc(cref)),
-    onSnapshot: (n, e) => F.onSnapshot(cref, sn => n({ docs: sn.docs.map(d => ({ id:d.id, data:() => d.data() })), metadata: sn.metadata }), err => e && e(fsErr(err))) };
+    onSnapshot: (n, e) => F.onSnapshot(cref, { includeMetadataChanges:true }, sn => n({ docs: sn.docs.map(d => ({ id:d.id, data:() => d.data() })), metadata: sn.metadata }), err => e && e(fsErr(err))) };
 }
 function lockedView(html){ document.body.classList.add("locked"); $("#who").innerHTML = ""; $("#main").innerHTML = `<section class="panel login">${html}</section>`; }
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
