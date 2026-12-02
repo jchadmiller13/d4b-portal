@@ -156,12 +156,14 @@ function readRoster(file){
 async function applyRoster(btn){
   const c = RU.changes; if (!c) return;
   if (!db){ $("#ruErr").textContent = writeErr(); return; }
-  btn.disabled = true; let n = 0, u = 0;
+  btn.disabled = true; let n = 0, u = 0, moved = 0;
   try {
     for (let i = 0; i < c.upd.length; i++){
       const box = $("#ru_u"+i); if (box && !box.checked) continue;
       const { ex, rec, ch } = c.upd[i]; const patch = {}; ch.forEach(k => patch[k] = rec[k]);
       await db.collection("personnel").doc(ex.id).update(patch); u++;
+      /* a new name carries the member's leave and other records with it (renameMember is in index.html) */
+      if (patch.name && ex.name && patch.name !== ex.name && typeof renameMember === "function") moved += await renameMember(ex.name, patch.name);
       btn.textContent = `Saving… ${u+n}`;
     }
     for (let i = 0; i < c.add.length; i++){
@@ -171,7 +173,7 @@ async function applyRoster(btn){
     }
   } catch(e){ $("#ruErr").textContent = writeErr(e) + ` (${u+n} saved before the error)`; btn.disabled = false; return; }
   closeModal(); RU.changes = null;
-  toast(`Roster updated: ${u} changed, ${n} added`);
+  toast(`Roster updated: ${u} changed, ${n} added${moved ? `, ${moved} records moved to new names` : ""}`);
 }
 
 document.addEventListener("click", e => {
