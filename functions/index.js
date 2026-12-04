@@ -5,13 +5,20 @@
    leaveAlerts    vacations/{id}: new request → Admins; Requested → Approved/Denied → the member
    cancelAlerts   cancels/{id}:   new request → Admins; Requested → Approved/Denied → who asked and the member
    leaveReminder  every day 6 PM Central → members whose approved leave starts tomorrow
+   shortStaffing / shortLeave  staffing/{id} and vacations/{id} changes for the next B shift → Admins,
+                  when a company drops below its minimum (or further below) for that shift
+   shortCheck     6 PM Central the evening before each B shift → Admins, if any company is short
 
-   Each alert is sent at most once: push/_log/events/{key} is created before sending, and a
+   A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
+   rosterName is that member's Roster name (for someone who signs in with a different email).
+
+   Each alert is sent at most once: push/_log/events/{kind}_{key} is created before sending, and a
    second delivery of the same event finds it and stops. Clients can't read or write push/_log. */
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
+const { makeStaffing } = require("./staffing");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -37,7 +44,8 @@ const chicagoDate = days => new Date(Date.now() + days * 864e5).toLocaleDateStri
 /* Returns true the first time a key is seen, false after that. */
 async function once(key, kind) {
   try {
-    await db.doc(`push/_log/events/${key}`).create({ kind, at: admin.firestore.FieldValue.serverTimestamp() });
+    /* the kind is part of the key: one database change reaches several functions with the same event id */
+    await db.doc(`push/_log/events/${kind}_${key}`).create({ kind, at: admin.firestore.FieldValue.serverTimestamp() });
     return true;
   } catch (e) {
     if (e && (e.code === 6 || e.code === "already-exists")) return false;
@@ -50,12 +58,17 @@ async function adminEmails() {
   return s.docs.map(d => d.id);
 }
 
-/* Members are linked by name in leave records; their email is on the roster. */
-async function emailForName(name) {
-  if (!name) return "";
-  const s = await db.collection("personnel").where("name", "==", name).limit(2).get();
-  if (s.size !== 1) return "";
-  return String(s.docs[0].get("email") || "").toLowerCase().trim();
+/* Members are linked by name in leave records. Their alerts go to the email on the Roster entry
+   (only when exactly one member has that name) and to any sign-in marked with rosterName = that name. */
+async function emailsForName(name) {
+  if (!name) return [];
+  const [roster, linked] = await Promise.all([
+    db.collection("personnel").where("name", "==", name).limit(2).get(),
+    db.collection("access").where("rosterName", "==", name).get()
+  ]);
+  const out = linked.docs.map(d => d.id);
+  if (roster.size === 1) out.push(String(roster.docs[0].get("email") || "").toLowerCase().trim());
+  return out.filter(Boolean);
 }
 
 const DEAD_TOKEN = new Set(["messaging/registration-token-not-registered", "messaging/invalid-registration-token"]);
@@ -95,7 +108,7 @@ exports.leaveAlerts = onDocumentWritten("vacations/{id}", async event => {
     logger.info("leave-new", r);
   } else if (decided(before, after)) {
     if (!(await once(event.id, "leave-decided"))) return;
-    const r = await send([await emailForName(after.name)], `Your ${leaveWhat(after)} was ${after.status.toLowerCase()}.`, "#vacation");
+    const r = await send(await emailsForName(after.name), `Your ${leaveWhat(after)} was ${after.status.toLowerCase()}.`, "#vacation");
     logger.info("leave-decided", r);
   }
 });
@@ -111,7 +124,7 @@ exports.cancelAlerts = onDocumentWritten("cancels/{id}", async event => {
   } else if (decided(before, after)) {
     if (!(await once(event.id, "cancel-decided"))) return;
     const verdict = after.status === "Approved" ? "approved. The leave is cancelled" : "denied";
-    const r = await send([after.by, await emailForName(after.name)], `Cancel request ${verdict}: ${after.name || ""} · ${what}.`, "#vacation");
+    const r = await send([after.by, ...(await emailsForName(after.name))], `Cancel request ${verdict}: ${after.name || ""} · ${what}.`, "#vacation");
     logger.info("cancel-decided", r);
   }
 });
@@ -129,11 +142,80 @@ exports.leaveReminder = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retry
     const v = d.data();
     if (v.status !== "Approved" || v.type === "Sick" || onLeaveToday.has(v.name)) continue;
     if (!(await once(`remind-${tomorrow}-${d.id}`, "leave-remind"))) continue;
-    const r = await send([await emailForName(v.name)], `Reminder: your ${leaveWhat(v)} starts tomorrow.`, "#vacation");
+    const r = await send(await emailsForName(v.name), `Reminder: your ${leaveWhat(v)} starts tomorrow.`, "#vacation");
     n += r.sent;
   }
   logger.info("leave-remind", { date: tomorrow, candidates: starting.size, sent: n });
 });
 
+/* ---------- short staffing (next B shift) ---------- */
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayLabel = d => `${DOW[new Date(d + "T12:00:00Z").getUTCDay()]} ${short(d)}`;
+const docs = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+async function loadState() {
+  const [settings, vacbook, personnel, vacations, staffing] = await Promise.all([
+    db.doc("config/settings").get(), db.doc("config/vacbook").get(),
+    db.collection("personnel").get(), db.collection("vacations").get(), db.collection("staffing").get()
+  ]);
+  return { settings: snapData(settings), vacbook: snapData(vacbook), personnel: docs(personnel), vacations: docs(vacations), staffing: docs(staffing) };
+}
+/* the next shift of the tracked platoon (B) after the current shift day; the shift running now doesn't count */
+function nextShift(st) {
+  const home = st.S().homeShift || "B", t = st.today();
+  for (let i = 1; i <= 10; i++) { const d = st.addDays(t, i); if (st.shiftOn(d) === home) return d; }
+  return null;
+}
+/* companies below minimum on day d: { "Engine 19": 1, ... } (how many short) */
+function shortOn(st, d) {
+  const out = {};
+  for (const s of st.staffFor(d).stations) {
+    const min = +s.min || 0;
+    if (s.name !== "No company set" && s.on < min) out[s.name] = min - s.on;
+  }
+  return out;
+}
+const shortText = m => Object.entries(m).map(([c, n]) => `${c} short ${n}`).join(", ");
+/* remembers what Admins were last told for a shift, so a change alerts only when a company newly drops
+   below minimum or drops further. When a company is fixed, it's forgotten (no "fixed" alert), so a
+   later drop alerts again. Returns the companies to alert about. */
+async function shortDelta(date, now) {
+  const ref = db.doc(`push/_log/short/${date}`);
+  return db.runTransaction(async tx => {
+    const prev = (snapData(await tx.get(ref)) || {}).co || {};
+    const worse = {};
+    for (const [c, n] of Object.entries(now)) if (n > (prev[c] || 0)) worse[c] = n;
+    tx.set(ref, { co: now, at: admin.firestore.FieldValue.serverTimestamp() });
+    return worse;
+  });
+}
+const touches = (x, d) => !!x && (x.date === d || (x.start && x.start <= d && (x.end || x.start) >= d));
+async function shortAfterChange(event) {
+  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
+  const st0 = makeStaffing({ settings: snapData(await db.doc("config/settings").get()), vacbook: null, personnel: [], vacations: [], staffing: [] });
+  const target = nextShift(st0);
+  if (!target || !(touches(before, target) || touches(after, target))) return;
+  if (!(await once(event.id, "short-change"))) return;
+  const st = makeStaffing(await loadState());
+  const worse = await shortDelta(target, shortOn(st, target));
+  if (!Object.keys(worse).length) return;
+  const r = await send(await adminEmails(), `Short for next B shift (${dayLabel(target)}): ${shortText(worse)}.`, "#staffing");
+  logger.info("short-change", { date: target, companies: Object.keys(worse).length, ...r });
+}
+const SHORT_OPTS = { maxInstances: 1 };
+exports.shortStaffing = onDocumentWritten({ document: "staffing/{id}", ...SHORT_OPTS }, shortAfterChange);
+exports.shortLeave = onDocumentWritten({ document: "vacations/{id}", ...SHORT_OPTS }, shortAfterChange);
+
+exports.shortCheck = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retryCount: 0 }, async () => {
+  const st = makeStaffing(await loadState());
+  const target = nextShift(st);
+  /* only the evening before the shift */
+  if (!target || st.addDays(st.today(), 1) !== target) return;
+  const now = shortOn(st, target);
+  await shortDelta(target, now);
+  if (!Object.keys(now).length || !(await once(`shortcheck-${target}`, "short-check"))) return;
+  const r = await send(await adminEmails(), `6 PM check, next B shift (${dayLabel(target)}): ${shortText(now)}.`, "#staffing");
+  logger.info("short-check", { date: target, companies: Object.keys(now).length, ...r });
+});
+
 /* helpers, exposed only to the local test harness */
-if (process.env.D4B_TEST) exports._t = { short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
+if (process.env.D4B_TEST) exports._t = { nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
