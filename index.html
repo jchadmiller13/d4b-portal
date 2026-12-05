@@ -1451,18 +1451,20 @@ const ROLE_LABEL = { viewer:"Viewer", editor:"Editor", admin:"Admin" };
 let me = { email:"", role:"" };
 state.access = []; state.logins = {};
 /* last confirmed sign-in for the access list (Admins only) */
+/* phone alerts on (number of devices), from the count each member's portal saves (Admins only) */
+const alertsIn = e => { const n = +((state.logins[e] || {}).alerts) || 0; return n ? pill(n > 1 ? `On · ${n} devices` : "On", "ok") : pill("Off", ""); };
 const lastIn = e => { const l = state.logins[e]; if (!l || !l.last) return pill("Not yet","warn"); const d = new Date(l.last); return pill(`${MON[d.getMonth()]} ${d.getDate()} · ${pad(d.getHours())}${pad(d.getMinutes())}`,"ok"); };
 function vAccess(){
   const list = state.access.slice().sort((a,b) => (a.name||a.id).localeCompare(b.name||b.id));
   const onList = new Set(list.map(a => a.id));
   const missing = state.personnel.filter(p => p.email && !onList.has(p.email.toLowerCase()));
-  return `<section class="panel"><h3>Who can sign in · ${list.length} · ${list.filter(a => (state.logins[a.id]||{}).last).length} signed in</h3>
-    <div class="hint"><b>Viewer</b> can see everything, request leave for themselves (and withdraw it while pending) and request to cancel their own leave. <b>Editor</b> (Captains) can also request leave and cancels for members of their own company, and post Assessment Scenarios. <b>Admin</b> can also approve leave, log staffing changes and moves, add training, assignments and reports, edit the roster, manage this list and load data. The first time, each person taps "Create your password" on the sign-in page using the email listed here.<br><b>Access follows the Roster automatically:</b> the Captain (FD-03) on Car 644 is an Admin, other Captains are Editors, and everyone else is a Viewer. A change made here is put back the next time an Admin opens the portal, so change the member's rank or company on the Roster instead.<br><b>Last sign-in</b> is the last time each person opened the portal after confirming their email. <b>Not yet</b> means they haven't finished signing up, or haven't opened the portal since this was added on Nov 30, 2026.</div>
+  return `<section class="panel"><h3>Who can sign in · ${list.length} · ${list.filter(a => (state.logins[a.id]||{}).last).length} signed in · ${list.filter(a => +((state.logins[a.id]||{}).alerts) > 0).length} with alerts on</h3>
+    <div class="hint"><b>Viewer</b> can see everything, request leave for themselves (and withdraw it while pending) and request to cancel their own leave. <b>Editor</b> (Captains) can also request leave and cancels for members of their own company, and post Assessment Scenarios. <b>Admin</b> can also approve leave, log staffing changes and moves, add training, assignments and reports, edit the roster, manage this list and load data. The first time, each person taps "Create your password" on the sign-in page using the email listed here.<br><b>Access follows the Roster automatically:</b> the Captain (FD-03) on Car 644 is an Admin, other Captains are Editors, and everyone else is a Viewer. A change made here is put back the next time an Admin opens the portal, so change the member's rank or company on the Roster instead.<br><b>Last sign-in</b> is the last time each person opened the portal after confirming their email. <b>Not yet</b> means they haven't finished signing up, or haven't opened the portal since this was added on Nov 30, 2026. <b>Alerts</b> shows whether each person has Phone alerts on, and on how many devices. It updates when they turn alerts on or off and each time they open the portal.</div>
     <form class="form" id="accForm"><label for="acc_e">Email<input id="acc_e" type="email" placeholder="name@cityoftulsa.org"></label><label for="acc_n">Name<input id="acc_n"></label><label for="acc_r">Access<select id="acc_r"><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="admin">Admin</option></select></label></form>
     <div class="tools"><button class="btn pri" data-a="accadd">Add person</button>${missing.length ? `<button class="btn" data-a="accall">Add ${missing.length} roster member${missing.length>1?"s":""} as Viewers</button>` : ""}</div>
     <div class="err" id="accErr"></div>
-    <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Last sign-in</th><th>Access</th><th></th></tr></thead><tbody>
-    ${list.map((a,i) => `<tr><td>${esc(a.name||"")}</td><td>${esc(a.id)}</td><td>${lastIn(a.id)}</td><td>${a.id === me.email ? pill(ROLE_LABEL[a.role]||a.role,"info") : `<select id="accr_${i}" data-email="${esc(a.id)}" class="inline" aria-label="Access for ${esc(a.id)}">${["viewer","editor","admin"].map(r=>`<option value="${r}"${r===a.role?" selected":""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`}</td><td>${a.id === me.email ? `<span class="hint">You</span>` : `<button class="btn sm danger" data-a="accdel" data-email="${esc(a.id)}">Remove</button>`}</td></tr>`).join("")}
+    <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Last sign-in</th><th>Alerts</th><th>Access</th><th></th></tr></thead><tbody>
+    ${list.map((a,i) => `<tr><td>${esc(a.name||"")}</td><td>${esc(a.id)}</td><td>${lastIn(a.id)}</td><td>${alertsIn(a.id)}</td><td>${a.id === me.email ? pill(ROLE_LABEL[a.role]||a.role,"info") : `<select id="accr_${i}" data-email="${esc(a.id)}" class="inline" aria-label="Access for ${esc(a.id)}">${["viewer","editor","admin"].map(r=>`<option value="${r}"${r===a.role?" selected":""}>${ROLE_LABEL[r]}</option>`).join("")}</select>`}</td><td>${a.id === me.email ? `<span class="hint">You</span>` : `<button class="btn sm danger" data-a="accdel" data-email="${esc(a.id)}">Remove</button>`}</td></tr>`).join("")}
     </tbody></table></div></section>`;
 }
 /* access follows the roster: the Captain (FD-03) on Car 644 is Admin, other Captains are Editors, everyone else is a Viewer.
@@ -1589,6 +1591,7 @@ async function pushOn(){
     const id = await pushDevId(token);
     await FB.fs.setDoc(FB.fs.doc(FB.db, "push", me.email, "devices", id), { token, ua: navigator.userAgent.slice(0, 200), added: Date.now(), name: me.name || "" });
     lsSet(PUSH_KEY, id);
+    await pushCount();
     pushSet("");
     toast("Alerts are on for this device");
   } catch(x){
@@ -1596,11 +1599,20 @@ async function pushOn(){
     pushSet(x && x.message === "unsupported" ? "This browser can't receive alerts." : x && x.code === "permission-denied" ? "The portal couldn't save this device. Reload and try again; if it keeps happening, tell the district chief." : "Alerts couldn't be turned on. Check your connection and try again.");
   }
 }
+/* saves how many of my devices have alerts on next to my last sign-in (logins/{email}.alerts), so Admins see who has alerts on.
+   Only the count is shared; the devices themselves stay private. Runs on sign-in and when alerts are turned on or off. */
+async function pushCount(){
+  try {
+    const s = await FB.fs.getDocs(FB.fs.collection(FB.db, "push", me.email, "devices"));
+    await FB.fs.setDoc(FB.fs.doc(FB.db, "logins", me.email), { alerts: s.size }, { merge: true });
+  } catch(e){ console.error("pushCount", e); }
+}
 /* removes this device's saved token (used by Turn off and Sign out); does nothing if alerts were never on */
 async function pushForget(){
   const id = lsGet(PUSH_KEY); if (!id || !FB) return;
   lsDel(PUSH_KEY);
   try { await FB.fs.deleteDoc(FB.fs.doc(FB.db, "push", me.email, "devices", id)); } catch(e){ console.error("pushForget", e); }
+  await pushCount();
   try { if (pushCapable()){ const m = await pushMessaging(); await m.deleteToken(FB.msg); } } catch(e){}
 }
 async function pushOff(){
@@ -1697,7 +1709,7 @@ async function startSession(u){
   if (!acc){ lockedView(`<h2>Not on the access list</h2><div class="hint">You're signed in as <b>${esc(email)}</b>, but this address hasn't been given access. Ask the district chief to add it, then reload this page.</div><button class="btn" data-a="signout">Sign out</button>`); return; }
   me = { email, role: acc.role || "viewer", name: acc.name || "" };
   /* sign-in tracker: only reached after the email is confirmed and the person is on the access list */
-  FB.fs.setDoc(FB.fs.doc(FB.db, "logins", email), { last: Date.now(), name: acc.name || "" }).catch(() => {});
+  FB.fs.setDoc(FB.fs.doc(FB.db, "logins", email), { last: Date.now(), name: acc.name || "" }, { merge: true }).then(pushCount).catch(() => {});
   canWrite = me.role === "editor" || me.role === "admin"; isAdmin = me.role === "admin";
   document.body.classList.toggle("ro", !canWrite);
   document.body.classList.toggle("na", !isAdmin);
