@@ -8,6 +8,8 @@
    shortStaffing / shortLeave  staffing/{id} and vacations/{id} changes for the next B shift → Admins,
                   when a company drops below its minimum (or further below) for that shift
    shortCheck     6 PM Central the evening before each B shift → Admins, if any company is short
+   (same two triggers) leave approved or turned back, or a move in or out, for the next B shift →
+                  that company's Captain (or its highest rank; plus the acting officer if they're off)
 
    A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
    rosterName is that member's Roster name (for someone who signs in with a different email).
@@ -189,21 +191,91 @@ async function shortDelta(date, now) {
   });
 }
 const touches = (x, d) => !!x && (x.date === d || (x.start && x.start <= d && (x.end || x.start) >= d));
-async function shortAfterChange(event) {
-  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
-  const st0 = makeStaffing({ settings: snapData(await db.doc("config/settings").get()), vacbook: null, personnel: [], vacations: [], staffing: [] });
-  const target = nextShift(st0);
-  if (!target || !(touches(before, target) || touches(after, target))) return;
+
+/* ---------- company changes for the next B shift → the company's officer ----------
+   Leave approved or turned back (including an alternate moving into or out of a slot) and moves in or
+   out of the company. Sick, injury, overtime, detail, trade and City Shift Group don't alert.
+   The effect of one change is found by working out the line-up with the changed record as it was
+   before and as it is now, so nothing has to be remembered between changes. */
+const NOT_LEAVE = new Set(["City Shift Group off", "Sick", "Injury", "Detail out", "Trade out", "Other leave"]);
+const RANK_ORDER = { "FD-05": 0, "FD-04": 1, "FD-03": 2, "FD-02": 3, "FD-01": 4 };
+const byRank = (a, b) => (RANK_ORDER[a.rank] ?? 9) - (RANK_ORDER[b.rank] ?? 9);
+const realCompany = c => !!c && c !== "No company set";
+function lineup(st, d) {
+  const m = new Map();
+  for (const r of st.staffFor(d).rows) if (!r.inbound) m.set(r.name, r);
+  return m;
+}
+const offForLeave = r => !r.on && !NOT_LEAVE.has(r.status);
+/* { "Engine 19": ["Pat Doe off (Vacation)", "Lee Roe moved in from Engine 3"], ... } */
+function companyChanges(before, after) {
+  const out = {};
+  const add = (co, text) => { if (realCompany(co)) (out[co] = out[co] || []).push(text); };
+  for (const [name, a] of after) {
+    const b = before.get(name);
+    if (!b) continue;
+    if (b.station !== a.station) {
+      add(b.station, `${name} moved out to ${a.station || "no company"}`);
+      add(a.station, `${name} moved in from ${b.station || "no company"}`);
+    } else if (b.on && !a.on && offForLeave(a)) {
+      add(a.station, `${name} off (${a.status})`);
+    } else if (!b.on && a.on && offForLeave(b)) {
+      add(a.station, `${name} back on duty${a.alt ? ` (${a.status})` : ""}`);
+    }
+  }
+  return out;
+}
+/* the company's Captain (FD-03) on the tracked platoon; with no Captain, its highest rank. If none of
+   them is on duty with that company that shift (off, or moved), the highest-ranked member on duty
+   there too, as acting officer. */
+function officersFor(state, home, company, rows) {
+  const members = state.personnel.filter(p => p.shift === home && p.station === company).sort(byRank);
+  const captains = members.filter(p => p.rank === "FD-03");
+  const names = (captains.length ? captains : members.slice(0, 1)).map(p => p.name);
+  const here = n => { const r = rows.get(n); return !!r && r.on && r.station === company; };
+  if (!names.some(here)) {
+    const acting = [...rows.values()].filter(r => r.station === company && r.on).sort(byRank)[0];
+    if (acting) names.push(acting.name);
+  }
+  return [...new Set(names)];
+}
+async function companyAlerts(event, coll, target, state, st) {
+  const id = event.params && event.params.id;
+  const beforeDoc = snapData(event.data && event.data.before);
+  if (!id) return;
+  const was = { ...state, [coll]: state[coll].filter(x => x.id !== id).concat(beforeDoc ? [{ id, ...beforeDoc }] : []) };
+  const after = lineup(st, target), changes = companyChanges(lineup(makeStaffing(was), target), after);
+  if (!Object.keys(changes).length || !(await once(event.id, "company-change"))) return;
+  const home = st.S().homeShift || "B";
+  for (const [company, list] of Object.entries(changes)) {
+    const officers = officersFor(state, home, company, after);
+    const emails = (await Promise.all(officers.map(emailsForName))).flat();
+    const r = await send(emails, `${company} · ${dayLabel(target)}: ${list.join("; ")}.`, "#staffing");
+    logger.info("company-change", { date: target, changes: list.length, ...r });
+  }
+}
+
+async function shortAlerts(event, target, st) {
   if (!(await once(event.id, "short-change"))) return;
-  const st = makeStaffing(await loadState());
   const worse = await shortDelta(target, shortOn(st, target));
   if (!Object.keys(worse).length) return;
   const r = await send(await adminEmails(), `Short for next B shift (${dayLabel(target)}): ${shortText(worse)}.`, "#staffing");
   logger.info("short-change", { date: target, companies: Object.keys(worse).length, ...r });
 }
+/* a staffing change or a leave change: if it touches the next B shift, check short staffing (Admins)
+   and company changes (the company's officer) */
+const afterChange = coll => async event => {
+  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
+  const st0 = makeStaffing({ settings: snapData(await db.doc("config/settings").get()), vacbook: null, personnel: [], vacations: [], staffing: [] });
+  const target = nextShift(st0);
+  if (!target || !(touches(before, target) || touches(after, target))) return;
+  const state = await loadState(), st = makeStaffing(state);
+  await shortAlerts(event, target, st);
+  await companyAlerts(event, coll, target, state, st);
+};
 const SHORT_OPTS = { maxInstances: 1 };
-exports.shortStaffing = onDocumentWritten({ document: "staffing/{id}", ...SHORT_OPTS }, shortAfterChange);
-exports.shortLeave = onDocumentWritten({ document: "vacations/{id}", ...SHORT_OPTS }, shortAfterChange);
+exports.shortStaffing = onDocumentWritten({ document: "staffing/{id}", ...SHORT_OPTS }, afterChange("staffing"));
+exports.shortLeave = onDocumentWritten({ document: "vacations/{id}", ...SHORT_OPTS }, afterChange("vacations"));
 
 exports.shortCheck = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retryCount: 0 }, async () => {
   const st = makeStaffing(await loadState());
@@ -218,4 +290,4 @@ exports.shortCheck = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retryCou
 });
 
 /* helpers, exposed only to the local test harness */
-if (process.env.D4B_TEST) exports._t = { nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
+if (process.env.D4B_TEST) exports._t = { companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
