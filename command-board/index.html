@@ -183,7 +183,7 @@ const picker=(inc,act,skip)=>`<div class="seg dseg" role="group" aria-label="Dis
 const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light unit','Red Cross'];
 const T={
  structure:{label:'Structure fire',sub:'Residential or commercial',diagram:'building',
-  alarms:'1st: 5E 2L 2C · 2nd: 3E 1L · 3rd: 3E 1L',
+  alarms:'Structure fire assignment: 4 engines, 1 ladder, 1 District Chief',
   tiles:['I/C|cmd','S/O|cmd','Fire attack','Search & rescue','Water supply','RIC','Vent / utilities','2nd water supply','EMS / 635','PIO'],
   bench:['Primary all clear','Fire under control','Loss stopped','Secondary all clear'],
   cons:[...STD_CONS,'Secondary search','Assistant chief needs','Means of egress','Bars / access / restrictions','Exposures','RIC kit','Utilities','Water main','After the fire brochure','Media needs','Staging|Level 1|Level 2','Accountability|Basic|Full','RTF','Hazmat','Code enforcement'],
@@ -293,7 +293,7 @@ function unitsCol(inc){
   const su=sel&&inc.units.find(u=>u.id===sel);
   return`<div class="col">
    ${su?`<div class="selbar"><span>${esc(su.id)}: tap a box${DISTRICT.crews[su.id]?`<br><small style="font-weight:500">Home crew: ${esc(DISTRICT.crews[su.id].join(', '))}</small>`:''}</span>${su.at?'<button data-act="unassign">Unassign</button>':''}<button data-act="release">${su.rel?'Return':'Release'}</button><button data-act="delunit">Remove</button><button data-act="desel">Done</button></div>`:''}
-   <div class="pan"><h2>Units <small>${inc.units.filter(u=>!u.rel).length} on incident</small></h2>
+   <div class="pan"><h2>Units <small>${(()=>{const on=inc.units.filter(u=>!u.rel),n=c=>on.filter(u=>utype(u.id)===c).length;return`${n('E')} E · ${n('L')} L · ${n('C')} C · ${on.length} total`})()}</small></h2>
     <form class="add" data-act="addunits"><input id="unitin" placeholder="E16 L24 C644" autocomplete="off" aria-label="Unit IDs"><select id="unital" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Add</button></form>
     <p class="hint">Type any unit, or pick one by district below. Then tap a unit and tap a box to assign it.</p>
     ${picker(inc,'quick',id=>inc.units.some(u=>u.id===id))}
