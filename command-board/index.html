@@ -205,7 +205,7 @@ const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light uni
 const T={
  structure:{label:'Structure fire',sub:'Residential or commercial',diagram:'building',
   alarms:'Structure fire assignment: 4 engines, 1 ladder, 1 District Chief',
-  tiles:['I/C|cmd','S/O|cmd','Fire attack','Search & rescue','Water supply','RIC','Vent / utilities','2nd water supply','EMS / 635','PIO'],
+  tiles:['I/C|cmd','S/O|cmd','Fire attack','Search & rescue','Water supply','RIC','Vent / utilities','2nd water supply','Secondary search','EMS / 635','PIO'],
   bench:['Primary all clear','Fire under control','Loss stopped','Secondary all clear'],
   cons:[...STD_CONS,'Secondary search','Assistant chief needs','Means of egress','Bars / access / restrictions','Exposures','RIC kit','Utilities','Water main','After the fire brochure','Media needs','Staging|Level 1|Level 2','Accountability|Basic|Full','RTF','Hazmat','Code enforcement'],
   crit:['Rescue','Exposures','Confinement','Extinguishment','Overhaul','Size-up','Apparatus placement','Water supply','Strategic mode','Safety'],
@@ -343,8 +343,8 @@ function tileHtml(inc,t){
 }
 function boardCol(inc){
   const ic=inc.tiles.filter(t=>lvlOf(t)==='ic'),staff=inc.tiles.filter(t=>lvlOf(t)==='staff'),tac=inc.tiles.filter(t=>lvlOf(t)==='tac');
-  /* a box named "2nd ..." sits under the box with the rest of its name, like 2nd water supply under water supply */
-  const subOf=t=>{const m=t.name.match(/^2nd\s+(.+)$/i);return m?tac.find(x=>x!==t&&x.name.toLowerCase()===m[1].toLowerCase()):null};
+  /* "Secondary search" sits under Search & rescue; a box named "2nd ..." sits under the box with the rest of its name, like 2nd water supply under water supply */
+  const subOf=t=>{if(/^secondary\s+search$/i.test(t.name))return tac.find(x=>/^search\b/i.test(x.name)&&x!==t)||null;const m=t.name.match(/^2nd\s+(.+)$/i);return m?tac.find(x=>x!==t&&x.name.toLowerCase()===m[1].toLowerCase()):null};
   const tops=tac.filter(t=>!subOf(t));
   return`<div class="mid"><div class="col"><div class="org">
     <div class="org-ic">${ic.map(t=>tileHtml(inc,t)).join('')||'<div class="hint">No command box</div>'}</div>
