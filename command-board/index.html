@@ -92,15 +92,16 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .ckb small{font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
-.dg .ca{grid-column:1/-1;justify-self:center;width:min(170px,100%);text-align:center}
-.dg{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:6px;align-items:center}
+.scene{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.dg .ca{grid-column:1/-1;justify-self:center;width:min(220px,100%);text-align:center}
+.dg{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:8px;align-items:center}
 .dg input,.dg select,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
 .cgrp{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}.cgrp span{width:100%;font-size:12px;color:var(--mute);font-weight:700}
 .cb{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-size:13px;font-weight:600;color:var(--ink)}
 .cb.on{background:var(--red);border-color:var(--red);color:#fff}.cb time{font-variant-numeric:tabular-nums;opacity:.9;font-weight:500}
-.dg svg{width:64px;height:64px}
-.dg select{font-size:13px;padding:9px 2px;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font-weight:600}
-.dg .s{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
+.dg svg{width:150px;height:150px}
+.dg select{font-size:15px;padding:12px 4px;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font-weight:600}
+.dg .s{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--ink);gap:3px}
 .fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
 .fl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
 .fig{width:100%;display:block}
@@ -143,7 +144,7 @@ table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 @keyframes fl{50%{background:#000}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
 @media (max-width:1180px){.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
-@media (max-width:700px){header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:700px){.dg{grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr)}.dg svg{width:90px;height:90px}.dg select{font-size:13px}header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media print{header .hb,.bar,.add,.selbar,.newt,.ib,.par button{display:none}.main{display:block;overflow:visible}.app{display:block}}
 </style>
 </head>
@@ -316,7 +317,7 @@ function unitsCol(inc){
   </div>`;
 }
 function boardCol(inc){
-  return`<div class="col"><div class="board">${inc.tiles.map(t=>{
+  return`<div class="col">${diagram(inc)}<div class="board">${inc.tiles.map(t=>{
     const us=inc.units.filter(u=>u.at===t.id);
     const late=t.par&&now()-t.par>20*60000;
     return`<div class="t ${t.cmd?'cmd':''} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
@@ -343,13 +344,13 @@ function diagram(inc){
   const gsel=(k,l,G)=>{const v=f[k]||'',all=Object.values(G).flat();return`<label class="s" style="grid-column:1/-1">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${o.map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const occSel=()=>{const v=f.occ||'',all=Object.values(OCC).flat();return`<label class="s" style="grid-column:1/-1">Occupancy<select id="fx-occ" data-x="occ"><option value="">Pick</option>${Object.entries(OCC).map(([g,l])=>`<optgroup label="${g}">${l.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
-  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures</h2><div class="dg">
+  if(t.diagram==='building')return`<div class="pan"><h2 style="font-size:18px">Sides and exposures <small>${esc(inc.mode)}</small></h2><div class="scene"><div class="dg">
     ${xsel('expC','C side').replace('class="s"','class="s ca"')}
     ${xsel('expB','B side')}
     <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
     ${xsel('expD','D side')}
     ${xsel('expA','A side (address)').replace('class="s"','class="s ca"')}
-   </div><div class="fl">${occSel()}<div class="s" style="grid-column:1/-1">Conditions <small>tap all that apply</small>${(()=>{const cs=inc.cs||{};return Object.entries(COND).map(([g,o])=>`<div class="cgrp"><span>${g}</span>${o.map(x=>`<button class="cb ${cs[x]?'on':''}" data-act="cond" data-k="${esc(x)}" aria-pressed="${!!cs[x]}">${esc(x)}${cs[x]?` <time>${hm(cs[x])}</time>`:''}</button>`).join('')}</div>`).join('')})()}</div></div></div>`;
+   </div><div class="fl" style="align-content:start;margin-top:0">${occSel()}<div class="s" style="grid-column:1/-1">Conditions <small>tap all that apply</small>${(()=>{const cs=inc.cs||{};return Object.entries(COND).map(([g,o])=>`<div class="cgrp"><span>${g}</span>${o.map(x=>`<button class="cb ${cs[x]?'on':''}" data-act="cond" data-k="${esc(x)}" aria-pressed="${!!cs[x]}">${esc(x)}${cs[x]?` <time>${hm(cs[x])}</time>`:''}</button>`).join('')}</div>`).join('')})()}</div></div></div></div>`;
   if(t.diagram==='tower'){
     const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
     const fh=Math.max(4,Math.min(16,220/n)),H=n*fh+30;
@@ -377,7 +378,6 @@ function sideCol(inc){
   const t=T[inc.type];
   return`<div class="col side">
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
-   ${diagram(inc)}
    <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<button class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}">${esc(c)}<small>${inc.crit[c]?'Done':'Open'}</small></button>`).join('')}</div></div>
    <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<button class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}">${esc(n)}<small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></button>`}).join('')}</div></div>
    <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
