@@ -95,6 +95,9 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .dg .ca{grid-column:1/-1;justify-self:center;width:min(170px,100%);text-align:center}
 .dg{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:6px;align-items:center}
 .dg input,.dg select,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
+.cgrp{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}.cgrp span{width:100%;font-size:12px;color:var(--mute);font-weight:700}
+.cb{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-size:13px;font-weight:600;color:var(--ink)}
+.cb.on{background:var(--red);border-color:var(--red);color:#fff}.cb time{font-variant-numeric:tabular-nums;opacity:.9;font-weight:500}
 .dg svg{width:64px;height:64px}
 .dg select{font-size:13px;padding:9px 2px;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font-weight:600}
 .dg .s{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
@@ -254,6 +257,7 @@ function sampleStructure(inc){
 let S=DataSource.load();
 if(!S||!S.incidents)S={incidents:{},active:null};
 /* drop the old example incident, and always start on the home screen */
+for(const v of Object.values(S.incidents))if(v.f&&v.f.cond&&!v.cs){v.cs={[v.f.cond]:v.created};delete v.f.cond}
 for(const [k,v] of Object.entries(S.incidents))if(/\(example\)/.test(v.address||'')&&v.incNo==='F26-000123')delete S.incidents[k];
 S.active=null;
 let sel=null,undo=[],drag=null,ovOpen=null;
@@ -345,7 +349,7 @@ function diagram(inc){
     <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
     ${xsel('expD','D side')}
     ${xsel('expA','A side (address)').replace('class="s"','class="s ca"')}
-   </div><div class="fl">${occSel()}${gsel('cond','Conditions',COND)}</div></div>`;
+   </div><div class="fl">${occSel()}<div class="s" style="grid-column:1/-1">Conditions <small>tap all that apply</small>${(()=>{const cs=inc.cs||{};return Object.entries(COND).map(([g,o])=>`<div class="cgrp"><span>${g}</span>${o.map(x=>`<button class="cb ${cs[x]?'on':''}" data-act="cond" data-k="${esc(x)}" aria-pressed="${!!cs[x]}">${esc(x)}${cs[x]?` <time>${hm(cs[x])}</time>`:''}</button>`).join('')}</div>`).join('')})()}</div></div></div>`;
   if(t.diagram==='tower'){
     const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
     const fh=Math.max(4,Math.min(16,220/n)),H=n*fh+30;
@@ -448,6 +452,7 @@ function report(inc){
   const fr=inc.units.filter(u=>!u.at&&!u.rel).map(u=>u.id),rl=inc.units.filter(u=>u.rel).map(u=>u.id);
   if(fr.length)L.push('  Not assigned: '+fr.join(', '));if(rl.length)L.push('  Released: '+rl.join(', '));
   L.push('','BENCHMARKS');t.bench.forEach(b=>L.push(`  ${hm(inc.bench[b]||0).replace(/.*/,inc.bench[b]?hm(inc.bench[b]):'--:--')}  ${b}`));
+  if(inc.cs&&Object.keys(inc.cs).length){L.push('','CONDITIONS');Object.entries(inc.cs).sort((a,b)=>a[1]-b[1]).forEach(([k,t])=>L.push(`  ${hm(t)}  ${k}`))}
   const fk=Object.entries(inc.f).filter(([,v])=>v);if(fk.length){L.push('','SCENE');fk.forEach(([k,v])=>L.push(`  ${k}: ${v}`))}
   if(t.diagram==='patients'){L.push('','PATIENTS',`  Red ${inc.pts.r}  Yellow ${inc.pts.y}  Green ${inc.pts.g}  Black ${inc.pts.k}`);inc.tx.forEach(x=>L.push(`  ${hm(x.t)} ${x.u} → ${x.h} (${x.c})`))}
   L.push('','CONSIDERATIONS');Object.entries(inc.cons).forEach(([k,v])=>L.push(`  ${hm(v.t)}  ${k}: ${v.v}`));
@@ -484,6 +489,7 @@ document.addEventListener('click',e=>{
   if(a==='tile'){if(e.target.closest('input,button'))return;if(sel)assign(sel,d.t);return}
   switch(a){
    case'pickd':pickD=d.v;render();break;
+   case'cond':{snap();inc.cs=inc.cs||{};const k=d.k;if(inc.cs[k]){delete inc.cs[k];commit('Condition cleared: '+k,'u')}else{inc.cs[k]=now();commit('Conditions: '+k,'bench')}break}
    case'quick':addUnits(d.u,inc.alarm);break;
    case'tileadd':ovOpen={k:'tadd',t:d.t};renderOv();setTimeout(()=>document.getElementById('taddin')?.focus());break;
    case'taddq':addUnits(d.u,inc.alarm,ovOpen.t);break;
