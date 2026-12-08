@@ -438,8 +438,14 @@ function render(){
   const inc=I();
   if(!inc){app.innerHTML=home();renderOv();return}
   const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart;
+  /* keep every scrolled column, panel and the page where it was, so tapping a box doesn't jump back to the top */
+  const wy=window.scrollY,wx=window.scrollX,all0=app.querySelectorAll('*'),keep=[];
+  const nth=list=>{const seen={};return[...list].map(e=>{const c=typeof e.className==='string'?e.className:'';seen[c]=(seen[c]||0)+1;return c+'#'+seen[c]})};
+  const k0=nth(all0);for(let i=0;i<all0.length;i++){const e=all0[i];if(e.scrollTop||e.scrollLeft)keep.push([k0[i],e.scrollTop,e.scrollLeft])}
   app.innerHTML=header(inc)+topbar(inc)+`<div class="main">${unitsCol(inc)}${boardCol(inc)}${sideCol(inc)}</div>`;
-  if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+  if(keep.length){const all1=app.querySelectorAll('*'),k1=nth(all1),at={};k1.forEach((k,i)=>at[k]=all1[i]);for(const[k,t,l]of keep){const e=at[k];if(e){e.scrollTop=t;e.scrollLeft=l}}}
+  if(window.scrollY!==wy||window.scrollX!==wx)window.scrollTo(wx,wy);
+  if(fid){const e=document.getElementById(fid);if(e){e.focus({preventScroll:true});try{e.setSelectionRange(pos,pos)}catch(x){}}}
   tick();renderOv();
 }
 function tick(){
