@@ -331,6 +331,12 @@ function diagram(inc){
    'Commercial':['Strip mall','Big box store','Restaurant','Office building','Gas station / convenience store','Auto repair shop','Warehouse / storage','Self-storage units','Industrial / manufacturing'],
    'Assembly and institutional':['Church / place of worship','School','Daycare','Hospital','Nursing home / assisted living','Hotel / motel','Bar / nightclub','Theater / arena'],
    'Other':['Vacant / abandoned','Under construction','Agricultural / barn','Mixed use']};
+  const COND={'Nothing showing':['Nothing showing','Investigating','Odor of smoke only'],
+   'Smoke':['Light smoke showing','Moderate smoke showing','Heavy smoke showing','Smoke from eaves / attic','Pressurized / turbulent smoke'],
+   'Fire':['Fire showing, one room','Fire showing, multiple rooms','Fire showing, one floor','Fire showing, multiple floors','Fire through the roof','Fully involved'],
+   'Location':['Basement fire','Attic fire','Garage fire','Exterior / siding fire','Kitchen fire','Fire extending to exposure'],
+   'Hazards':['Occupants reported trapped','Collapse hazard','Power lines down']};
+  const gsel=(k,l,G)=>{const v=f[k]||'',all=Object.values(G).flat();return`<label class="s" style="grid-column:1/-1">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${o.map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const occSel=()=>{const v=f.occ||'',all=Object.values(OCC).flat();return`<label class="s" style="grid-column:1/-1">Occupancy<select id="fx-occ" data-x="occ"><option value="">Pick</option>${Object.entries(OCC).map(([g,l])=>`<optgroup label="${g}">${l.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
   if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures</h2><div class="dg">
@@ -339,7 +345,7 @@ function diagram(inc){
     <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
     ${xsel('expD','D side')}
     ${xsel('expA','A side (address)').replace('class="s"','class="s ca"')}
-   </div><div class="fl">${occSel()}${inp('cond','Conditions','e.g. fire 2nd floor B/C')}</div></div>`;
+   </div><div class="fl">${occSel()}${gsel('cond','Conditions',COND)}</div></div>`;
   if(t.diagram==='tower'){
     const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
     const fh=Math.max(4,Math.min(16,220/n)),H=n*fh+30;
@@ -468,7 +474,7 @@ app.addEventListener('submit',e=>{e.preventDefault();const a=e.target.dataset.ac
 app.addEventListener('change',e=>{const d=e.target.dataset,inc=I();
   if(d.f){inc[d.f]=e.target.value;commit(d.f==='tac'&&e.target.value?'Moved to '+e.target.value:'')}
   if(d.loc){const t=inc.tiles.find(x=>x.id===d.loc);t.loc=e.target.value;commit(`${t.name}: ${t.loc}`)}
-  if(d.x){inc.f[d.x]=e.target.value;commit(/^exp[A-D]$/.test(d.x)&&e.target.value?`Exposure ${d.x.slice(3)}: ${e.target.value}`:d.x==='occ'&&e.target.value?`Occupancy: ${e.target.value}`:'')}
+  if(d.x){inc.f[d.x]=e.target.value;commit(/^exp[A-D]$/.test(d.x)&&e.target.value?`Exposure ${d.x.slice(3)}: ${e.target.value}`:d.x==='occ'&&e.target.value?`Occupancy: ${e.target.value}`:d.x==='cond'&&e.target.value?`Conditions: ${e.target.value}`:'')}
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
