@@ -93,6 +93,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .ckb small{display:block;max-width:100%;font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
+.ckb.req{background:light-dark(#fff3c4,#3a3110);border-color:#d9a400}.ckb.req small{color:light-dark(#7a5a00,#ffd35c)}
 .org{display:flex;flex-direction:column;align-items:stretch;padding-bottom:10px}
 .org-ic{display:flex;justify-content:center;position:relative;padding-bottom:18px}
 .org-ic .t{width:min(260px,100%);border:2px solid var(--ink);border-top:6px solid var(--ink)}
@@ -414,8 +415,8 @@ function sideCol(inc){
   return`<div class="col side">
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
    <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<div role="button" tabindex="0" class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}"><span>${esc(c)}</span><small>${inc.crit[c]?'Done':'Open'}</small></div>`).join('')}</div></div>
-   <div class="pan"><h2>Other resources <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
-   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
+   <div class="pan"><h2>Other resources <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
+   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
    <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
     <form class="add" data-act="note"><input id="notein" placeholder="Add a note" style="text-transform:none" aria-label="Note"><button class="btn pri">Log</button></form>
     <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
