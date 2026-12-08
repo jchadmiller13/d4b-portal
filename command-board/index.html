@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#16191c">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
-<style>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* VOICE work: a calm, dense tool used under stress, big targets, no decoration
    IDEA the magnetic tactical board in the chief's buggy: unit tags stuck onto assignment boxes
    PICTURE the assignment board itself, tiles holding coloured unit magnets, with a building, tower, zone or patient diagram beside it
@@ -89,7 +89,8 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .bmb time{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .ckb{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:44px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-size:13px;font-weight:600;text-align:left}
-.ckb small{font-size:12px;font-weight:500;color:var(--mute)}
+.ckb{-webkit-appearance:none;appearance:none;min-width:0;height:auto;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2;color:var(--ink);font-family:inherit;justify-content:flex-start}.ckb>span{display:block;max-width:100%}
+.ckb small{display:block;max-width:100%;font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
 .org{display:flex;flex-direction:column;align-items:stretch;padding-bottom:10px}
@@ -406,8 +407,8 @@ function sideCol(inc){
   const t=T[inc.type];
   return`<div class="col side">
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
-   <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<button class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}">${esc(c)}<small>${inc.crit[c]?'Done':'Open'}</small></button>`).join('')}</div></div>
-   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<button class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}">${esc(n)}<small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></button>`}).join('')}</div></div>
+   <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<button class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}"><span>${esc(c)}</span><small>${inc.crit[c]?'Done':'Open'}</small></button>`).join('')}</div></div>
+   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<button class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></button>`}).join('')}</div></div>
    <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
     <form class="add" data-act="note"><input id="notein" placeholder="Add a note" style="text-transform:none" aria-label="Note"><button class="btn pri">Log</button></form>
     <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
@@ -465,7 +466,7 @@ function renderOv(){
     <div class="fl">${[['loc','Location'],['unit','Unit'],['name','Name'],['asg','Assignment'],['air','Air supply'],['res','Resources needed']].map(([k,l])=>`<label>${l}<input id="md-${k}" data-md="${k}" value="${esc(m.lunar[k]||'')}"></label>`).join('')}</div>
     ${DISTRICT.crews[(m.lunar.unit||'').toUpperCase().trim()]?`<p style="margin:0">Home crew of ${esc(m.lunar.unit.toUpperCase())}: <b>${esc(DISTRICT.crews[m.lunar.unit.toUpperCase().trim()].join(', '))}</b></p>`:''}
     <p style="margin:0">RIC: <b>${esc(ricU||'none assigned')}</b> · Tac: <b>${esc(inc.tac||'not set')}</b></p>
-    <div class="ck">${MAYDAY_CK.map(c=>`<button class="ckb ${m.ck[c]?'on':''}" data-act="mdck" data-k="${esc(c)}">${esc(c)}<small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></button>`).join('')}</div>
+    <div class="ck">${MAYDAY_CK.map(c=>`<button class="ckb ${m.ck[c]?'on':''}" data-act="mdck" data-k="${esc(c)}"><span>${esc(c)}</span><small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></button>`).join('')}</div>
     <div class="row"><button class="btn" data-act="mdend">Mayday resolved</button><button class="btn" data-act="x">Back to board</button></div></div>`}
   ov.innerHTML=h?`<div class="ov" data-act="bg">${h}</div>`:'';
   tick();
