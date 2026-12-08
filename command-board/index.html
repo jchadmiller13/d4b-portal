@@ -92,15 +92,17 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .ckb small{font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
+.mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-height:0}
+.mid .board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .scene{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .dg .ca{grid-column:1/-1;justify-self:center;width:min(220px,100%);text-align:center}
-.dg{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:8px;align-items:center}
+.dg{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:8px;align-items:center}
 .dg input,.dg select,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
 .cgrp{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}.cgrp span{width:100%;font-size:12px;color:var(--mute);font-weight:700}
 .cb{min-height:36px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-size:13px;font-weight:600;color:var(--ink)}
 .cb.on{background:var(--red);border-color:var(--red);color:#fff}.cb time{font-variant-numeric:tabular-nums;opacity:.9;font-weight:500}
-.dg svg{width:150px;height:150px}
-.dg select{font-size:15px;padding:12px 4px;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font-weight:600}
+.dg svg{width:84px;height:84px}
+.dg select{font-size:13px;padding:12px 2px;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font-weight:600}
 .dg .s{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--ink);gap:3px}
 .fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
 .fl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
@@ -143,8 +145,8 @@ table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .flash{animation:fl 1s steps(2) infinite}
 @keyframes fl{50%{background:#000}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
-@media (max-width:1180px){.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
-@media (max-width:700px){.dg{grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr)}.dg svg{width:90px;height:90px}.dg select{font-size:13px}header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:1180px){.mid{min-height:auto}.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
+@media (max-width:700px){.mid{grid-template-columns:minmax(0,1fr)}header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media print{header .hb,.bar,.add,.selbar,.newt,.ib,.par button{display:none}.main{display:block;overflow:visible}.app{display:block}}
 </style>
 </head>
@@ -317,16 +319,16 @@ function unitsCol(inc){
   </div>`;
 }
 function boardCol(inc){
-  return`<div class="col">${diagram(inc)}<div class="board">${inc.tiles.map(t=>{
+  return`<div class="mid"><div class="col"><div class="board">${inc.tiles.map(t=>{
     const us=inc.units.filter(u=>u.at===t.id);
     const late=t.par&&now()-t.par>20*60000;
     return`<div class="t ${t.cmd?'cmd':''} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
-     <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink)">+ Unit</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
+     <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink);font-size:20px">+</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
      <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
      <div class="chips">${us.map(u=>unitChip(u)).join('')}</div>
      ${t.cmd?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
     </div>`}).join('')}
-    <button class="t newt" data-act="newtile">+ Add assignment</button></div></div>`;
+    <button class="t newt" data-act="newtile">+ Add assignment</button></div></div><div class="col">${diagram(inc)}</div></div>`;
 }
 function diagram(inc){
   const t=T[inc.type],f=inc.f;
