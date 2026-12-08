@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Incident Command Board</title>
+<meta name="claude:search" content="A fire service incident command board for running structure fires, high-rise fires, hazmat scenes, multi-vehicle wrecks and mass casualty incidents. The officer adds responding units, taps them into assignments like fire attack or RIC, stamps benchmarks and PAR checks, and keeps a timed log. It looks like a dark magnetic tactical board with colored unit tags and works offline on a tablet or laptop.">
+<meta name="theme-color" content="#16191c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+/* VOICE work: a calm, dense tool used under stress, big targets, no decoration
+   IDEA the magnetic tactical board in the chief's buggy: unit tags stuck onto assignment boxes
+   PICTURE the assignment board itself, tiles holding coloured unit magnets, with a building, tower, zone or patient diagram beside it
+   COLOUR steel #d5dbe0 panels / night #16191c, black and white ink, alarm red #e8251a for mayday and engines
+   TYPE system UI condensed headings (no web fonts, must work offline)
+   LAYOUT laptop: header strip, units | board | benchmarks+checklists; tablet portrait: units over board, side below; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#c9d0d6,#0f1113);--panel:light-dark(#eef1f3,#1b1f23);--tile:light-dark(#ffffff,#22272c);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#4f5a63,#9aa6b0);--line:light-dark(#aab3ba,#343b42);--red:#e8251a;--redd:light-dark(#b8180f,#ff5a4f);--ok:light-dark(#0b7a3b,#4fd18a);--sel:light-dark(#0b57d0,#7fb2ff);--warn:light-dark(#9a6200,#ffc04d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+h1,h2,h3{margin:0;font-stretch:condensed;letter-spacing:-.01em}
+h2{font-size:15px;font-weight:700}
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100%}
+header{background:light-dark(#16191c,#000);color:#eef1f3;padding:8px max(12px,env(safe-area-inset-left)) 8px max(12px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+header input{background:#262b30;border:1px solid #3c444c;border-radius:6px;padding:8px 10px;font-size:16px;color:#fff}
+header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap:2px}
+.typ{font-weight:800;font-size:13px;background:var(--red);color:#fff;border-radius:4px;padding:4px 8px;white-space:nowrap}
+.addr{flex:1 1 180px}.addr input{width:100%;font-weight:700}
+.sm input{width:6.5em}
+.clock{display:flex;gap:14px;align-items:flex-end;margin-left:auto}
+.clock div{display:flex;flex-direction:column;font-size:12px;color:#aab3ba}
+.clock b{font-size:28px;line-height:1;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock .due b{color:#ffc04d}
+.hb{background:#2c3238;border:1px solid #48515a;color:#fff;border-radius:6px;min-height:44px;padding:0 12px;font-weight:700;white-space:nowrap}
+.hb.on{background:#fff;color:#000}
+.mayday{background:var(--red);border-color:var(--red);font-size:17px;letter-spacing:.02em;padding:0 16px}
+.seg{display:flex;border:1px solid #48515a;border-radius:6px;overflow:hidden}
+.seg button{background:#2c3238;border:0;color:#cfd6dc;min-height:44px;padding:0 10px;font-weight:700}
+.seg button.on{background:#fff;color:#000}
+.seg button.on.def{background:#ffc04d}
+.bar{display:flex;gap:8px;align-items:center;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:14px}
+.bar.alert{background:#ffc04d;color:#000;font-weight:700}
+.bar .sp{flex:1}
+.btn{background:var(--tile);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 12px;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.main{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;gap:10px;padding:10px;overflow:hidden}
+.col{overflow:auto;min-height:0}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.pan h2{margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pan h2 small{font-weight:500;color:var(--mute);font-size:12px}
+.add{display:flex;gap:6px;flex-wrap:wrap}
+.add input{flex:1 1 120px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px;text-transform:uppercase}
+.add select{padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
+.hint{font-size:12px;color:var(--mute);margin:6px 0 0}
+.grp{margin-top:10px}.grp h3{font-size:12px;color:var(--mute);font-weight:700;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}.chips:empty{display:none}
+.u{--c:#6b7680;--t:#fff;display:inline-flex;align-items:center;gap:4px;min-height:40px;min-width:54px;justify-content:center;padding:0 10px;border-radius:5px;background:var(--c);color:var(--t);font-weight:800;font-size:16px;border:2px solid transparent;box-shadow:0 2px 0 rgba(0,0,0,.35);user-select:none;-webkit-user-select:none}
+.u sup{font-size:10px;opacity:.85;font-weight:700}
+.u.E{--c:#d22a1e}.u.L{--c:#1d5fd1}.u.C{--c:#f4f6f8;--t:#000;border-color:#000}.u.R{--c:#e06a00}.u.H{--c:#f2c200;--t:#000}.u.M{--c:#13874a}
+.u.sel{outline:4px solid var(--sel);outline-offset:2px}
+.u.rel{opacity:.45;box-shadow:none}
+.u.mine{border-style:dashed;border-color:#fff}
+.selbar{position:sticky;top:0;z-index:3;background:var(--sel);color:#fff;border-radius:8px;padding:8px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700}
+.selbar button{background:#fff;color:#000;border:0;border-radius:6px;min-height:40px;padding:0 10px;font-weight:700}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-content:start}
+.t{background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:118px}
+.t.tgt{border:2px dashed var(--sel);cursor:copy}
+.t.drop{background:color-mix(in srgb,var(--sel) 15%,var(--tile))}
+.t.cmd{border-top:5px solid var(--ink)}
+.th{display:flex;align-items:center;gap:6px}
+.th h3{font-size:16px;flex:1}
+.ib{background:none;border:1px solid var(--line);border-radius:6px;min-width:36px;min-height:36px;color:var(--mute);font-size:14px}
+.t input.loc{border:0;border-bottom:1px dashed var(--line);background:none;padding:2px 0;font-size:14px;color:var(--mute);width:100%}
+.par{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.par button{border:1px solid var(--line);background:var(--panel);border-radius:6px;min-height:36px;padding:0 10px;font-weight:700}
+.par .late{color:var(--redd);font-weight:700}
+.t.newt{border:2px dashed var(--line);background:transparent;align-items:center;justify-content:center;color:var(--mute);font-weight:700}
+.bm{display:grid;gap:6px}
+.bmb{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-weight:700;text-align:left}
+.bmb.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.bmb time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.ckb{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:44px;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--tile);font-size:13px;font-weight:600;text-align:left}
+.ckb small{font-size:12px;font-weight:500;color:var(--mute)}
+.ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
+.ckb.on small{color:var(--ok);font-weight:700}
+.dg{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);grid-template-rows:auto 120px auto;gap:6px;align-items:center}
+.dg input,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
+.dg svg{width:120px;height:120px;grid-column:2;grid-row:2}
+.dg .s{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.fl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
+.fig{width:100%;display:block}
+.pt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pc{border-radius:8px;padding:6px;text-align:center;color:#fff;display:flex;flex-direction:column;gap:4px}
+.pc b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.pc span{font-size:12px;font-weight:700}
+.pc div{display:flex;gap:4px}
+.pc button{flex:1;min-height:40px;border:0;border-radius:5px;background:rgba(255,255,255,.25);color:inherit;font-size:20px;font-weight:800}
+.pc.r{background:#c8102e}.pc.y{background:#f2c200;color:#000}.pc.g{background:#13874a}.pc.k{background:#111;border:1px solid #555}
+.log{list-style:none;margin:0;padding:0;font-size:13px;max-height:340px;overflow:auto}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.log time{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:700}
+.log .k-mayday{color:var(--redd);font-weight:700}.log .k-bench{color:var(--ok);font-weight:700}
+table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.tx td,.tx th{border-bottom:1px solid var(--line);padding:4px;text-align:left}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.dlg{background:var(--panel);border-radius:10px;padding:16px;width:min(560px,100%);max-height:90%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.dlg h2{font-size:22px}
+.dlg textarea{width:100%;min-height:240px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile)}
+.dlg input,.dlg select{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.types button{min-height:72px;border-radius:8px;border:1px solid var(--line);background:var(--tile);font-weight:800;font-size:16px;text-align:left;padding:10px}
+.types button small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.inclist{display:grid;gap:6px}
+.inclist button{display:flex;justify-content:space-between;gap:10px;min-height:52px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--tile);text-align:left}
+.inclist button.on{border:2px solid var(--sel)}
+.md{background:#7a0000;color:#fff;width:min(860px,100%)}
+.md h2{font-size:34px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.md h2 b{font-variant-numeric:tabular-nums}
+.md .fl label{color:#ffd0cc}
+.md .fl input{background:#fff;color:#000}
+.md .ck{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.md .ckb{background:#a51208;border-color:#ff7b72;color:#fff;font-size:15px}
+.md .ckb small{color:#ffd0cc}
+.md .ckb.on{background:#fff;color:#000}.md .ckb.on small{color:#0b7a3b}
+.md .btn{background:#fff;color:#000;border:0}
+.flash{animation:fl 1s steps(2) infinite}
+@keyframes fl{50%{background:#000}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+@media (max-width:1180px){.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
+@media (max-width:700px){header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dg{grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr);grid-template-rows:auto 90px auto}.dg svg{width:90px;height:90px}}
+@media print{header .hb,.bar,.add,.selbar,.newt,.ib,.par button{display:none}.main{display:block;overflow:visible}.app{display:block}}
+</style>
+</head>
+<body>
+<div class="app" id="app"><header><span class="typ">Command board</span><b>Loading…</b></header></div>
+<div id="ov"></div>
+<script>
+{
+/* ---------- DATA LAYER ----------
+   Everything the board reads or writes goes through DataSource.
+   Today it is manual entry saved on this device (localStorage).
+   When a CAD feed is available, replace fetchUnits / subscribe with calls to the CAD
+   and keep the rest of the board unchanged. */
+const KEY='tfd-command-board-v1';
+const DataSource={
+  name:'Manual entry (saved on this device)',
+  ok:true,
+  load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){this.ok=false;return null}},
+  save(st){try{localStorage.setItem(KEY,JSON.stringify(st));this.ok=true}catch(e){this.ok=false}},
+  /* CAD hook: return [{id:'E21',alarm:1}, ...] for an incident number, or null if no feed. */
+  fetchUnits(incNo){return Promise.resolve(null)},
+  /* CAD hook: call cb(units) whenever CAD changes the incident. Returns an unsubscribe function. */
+  subscribe(incNo,cb){return()=>{}}
+};
+
+/* District unit list. Add home crews here as {E03:['Name',...]} if wanted (this copy is public, so names are left out).
+   A CAD feed or the portal can replace this list later. */
+const DISTRICT={name:'District 4-B',units:['C644','E03','E10','E15','E16','E17','E19','E24','L24'],
+ crews:{}};
+
+/* ---------- INCIDENT TEMPLATES ---------- */
+const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light unit','Red Cross'];
+const T={
+ structure:{label:'Structure fire',sub:'Residential or commercial',diagram:'building',
+  alarms:'1st: 5E 2L 2C · 2nd: 3E 1L · 3rd: 3E 1L',
+  tiles:['I/C|cmd','S/O|cmd','Fire attack','Search & rescue','Water supply','RIC','Vent / utilities','2nd water supply','EMS / 635','PIO'],
+  bench:['Primary all clear','Fire under control','Loss stopped','Secondary all clear'],
+  cons:[...STD_CONS,'Secondary search','Assistant chief needs','Means of egress','Bars / access / restrictions','Exposures','RIC kit','Utilities','Water main','After the fire brochure','Media needs','Staging|Level 1|Level 2','Accountability|Basic|Full','RTF','Hazmat','Code enforcement'],
+  crit:['Rescue','Exposures','Confinement','Extinguishment','Overhaul','Size-up','Apparatus placement','Water supply','Strategic mode','Safety'],
+  fields:[]},
+ highrise:{label:'High-rise / large building',sub:'Standpipe, lobby, stairwell ops',diagram:'tower',
+  alarms:'1st: 5E 2L 2C · 2nd: 3E 1L · 3rd: 3E 1L',
+  tiles:['IC|cmd','S/O|cmd','Ops|cmd','Fire attack (2 cos)','Search / rescue / evac','RIC (3 FF)','Water supply','Vent','Lobby','Stairwell','Staging','Base','Logistics','Plans','EMS / 835','PIO'],
+  bench:['Primary all clear','Fire under control','Loss stopped','Secondary all clear'],
+  cons:[...STD_CONS,'Fire floor confirmed','Attack stair named','Evac stair named','Elevators recalled','Standpipe / FDC supplied','Fire pump checked','HVAC shut down','Building engineer','Occupant notification','Exposures internal','Exposures external','RIC kit','Means of egress','Bars / access / restrictions','Staging|Level 1|Level 2','Accountability|Basic|Full','Secondary search','RTF','Hazmat','Code enforcement','Water main','Assistant chief needs','Utilities','After the fire brochure','Media needs'],
+  crit:['Rescue','Exposures','Confinement','Extinguishment','Overhaul','Size-up','Apparatus placement','Water supply','Strategic mode','Safety'],
+  fields:[['stories','Stories'],['fire','Fire floor'],['attack','Attack stair'],['evac','Evac stair'],['lobby','Lobby / command post'],['base','Base location']]},
+ hazmat:{label:'Hazmat',sub:'Zones, entry, decon',diagram:'zones',
+  alarms:'Request hazmat team early',
+  tiles:['IC|cmd','S/O|cmd','Hazmat group','Entry team','Backup team','Decon','Recon','Research / tech ref','Entry medical','Isolation / perimeter','Evac / shelter in place','Staging','Rehab'],
+  bench:['Isolation set','Product identified','Zones established','Decon ready','Entry made','Release controlled','Scene stable'],
+  cons:[...STD_CONS,'Hazmat team','ERG checked','Upwind / uphill approach','Isolation distance set','Protective action distance','Evac|Evacuate|Shelter','DEQ notified','Public works / storm drains','Responsible party','Railroad / pipeline operator','Utilities','Media needs','Accountability|Basic|Full'],
+  crit:['Isolate','Identify','Protect actions','Zones','PPE level','Decon','Monitoring','Safety'],
+  fields:[['product','Product'],['un','UN / NA #'],['erg','ERG guide #'],['iso','Isolation distance'],['pad','Protective action dist.'],['wind','Wind from|N,NE,E,SE,S,SW,W,NW']]},
+ mva:{label:'Multi-vehicle wreck',sub:'Extrication, triage, traffic',diagram:'patients',
+  alarms:'Add EMSA units and blocking apparatus',
+  tiles:['IC|cmd','S/O|cmd','Extrication','Triage','Treatment','Transport','Fire / haz control','Traffic / blocking','Landing zone','Staging'],
+  bench:['All vehicles checked','All patients located','Hazards controlled','Last patient extricated','Last patient transported','Lanes reopened'],
+  cons:['TPD','EMSA','PSO','ODOT / highway','Wreckers','Air medical','Fluid cleanup','Battery / EV hazard','Hazmat','Lighting','Medical examiner','Red Cross','Media needs','Accountability|Basic|Full'],
+  crit:['Scene safety','Traffic protection','Vehicle stabilization','Fire / fuel control','Patient access','Triage','Extrication plan','Transport plan'],
+  fields:[['veh','Vehicles involved'],['lanes','Direction / lanes']]},
+ mci:{label:'Mass casualty',sub:'START triage, treatment, transport',diagram:'patients',
+  alarms:'Declare MCI early, notify hospitals',
+  tiles:['IC|cmd','S/O|cmd','Medical group','Triage','Treatment','Immediate (red)','Delayed (yellow)','Minor (green)','Transport','Morgue','Staging','Rehab','Landing zone'],
+  bench:['MCI declared','Triage complete','Treatment areas set','Last red transported','Last patient transported','Scene cleared'],
+  cons:['EMSA supervisor','Hospitals notified','Buses for minors','TPD','PSO','Medical examiner','Red Cross','Air medical','More ambulances','Chaplain','Family reunification','Media needs','Accountability|Basic|Full'],
+  crit:['Scene safety','Size-up / count','Triage','Treatment','Transport','Staging','Communications','Safety'],
+  fields:[['ccp','Casualty collection point'],['hosp','Hospitals open']]}
+};
+const MAYDAY_CK=['MAYDAY x3 acknowledged','Firefighter rescue announced','Non-essential traffic cleared','RIC assigned','Assign 2 E / 1 L','Move to tac channel','Multiple RIC crews','PAR: ID and location','Mobile CAD roster','Additional alarm'];
+
+/* ---------- STATE ---------- */
+const now=()=>Date.now();
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const utype=id=>{const s=id.toUpperCase();if(/^(HM|HZ)/.test(s))return'H';if(/^(E|ENG)\d/.test(s))return'E';if(/^(L|T|TL|LAD|Q|TW)\d/.test(s))return'L';if(/^(C|D|BC|DC|BAT|CH|DIST)\d/.test(s))return'C';if(/^(R|RES|SQ|S)\d/.test(s))return'R';if(/^(M|EMS|A|MED|AMB)\d/.test(s))return'M';return'O'};
+
+function newIncident(type,sample){
+  const t=T[type],ts=now();
+  const inc={id:uid(),type,address:'',incNo:'',tac:'',created:ts,mode:'Offensive',alarm:1,units:[],
+    tiles:t.tiles.map(n=>{const[a,b]=n.split('|');return{id:uid(),name:a,cmd:b==='cmd',loc:'',par:null}}),
+    bench:{},cons:{},crit:{},f:{},pts:{r:0,y:0,g:0,k:0},tx:[],log:[],mayday:null,lastPar:ts,ackMin:0,closed:false};
+  inc.log.push({t:ts,k:'sys',m:t.label+' board opened'});
+  if(sample)Object.assign(inc,sample(inc));
+  return inc;
+}
+function sampleStructure(inc){
+  const ts=now()-14*60000;
+  const u=(id,al,tile)=>({id,alarm:al,rel:false,at:tile?inc.tiles.find(x=>x.name===tile).id:null});
+  return{address:'1200 E Sample St (example)',incNo:'F26-000123',tac:'Tac 4',created:ts,lastPar:ts+4*60000,
+    units:[u('C644',1,'I/C'),u('E16',1,'Fire attack'),u('E03',1,'Fire attack'),u('L24',1,'Search & rescue'),u('E24',1,'Water supply'),u('E19',1,'RIC'),u('E10',1),u('E15',1),u('E17',2)],
+    bench:{'Primary all clear':ts+9*60000},cons:{'TPD':{v:'Requested',t:ts+2*60000},'ONG':{v:'Requested',t:ts+3*60000},'EMSA':{v:'Requested',t:ts+3*60000}},
+    crit:{'Size-up':1,'Rescue':1,'Water supply':1,'Strategic mode':1},
+    f:{expB:'1-story house, 15 ft',expD:'Detached garage',expC:'Alley'},
+    log:[{t:ts,k:'sys',m:'Structure fire board opened (example incident)'},{t:ts+60000,k:'u',m:'C644 assumed command'},{t:ts+2*60000,k:'u',m:'E16 → Fire attack'},{t:ts+9*60000,k:'bench',m:'Primary all clear'}]};
+}
+
+let S=DataSource.load();
+if(!S||!S.incidents){const inc=newIncident('structure',sampleStructure);S={incidents:{[inc.id]:inc},active:inc.id}}
+let sel=null,undo=[],drag=null,ovOpen=null;
+const I=()=>S.incidents[S.active];
+function commit(msg,k){const inc=I();if(msg)inc.log.push({t:now(),k:k||'u',m:msg});DataSource.save(S);render()}
+function snap(){undo.push(JSON.stringify(I()));if(undo.length>30)undo.shift()}
+function logit(m,k){I().log.push({t:now(),k:k||'u',m})}
+window.claude?.hot?.snapshot?.(()=>S);
+
+/* ---------- RENDER ---------- */
+const app=document.getElementById('app'),ov=document.getElementById('ov');
+const unitChip=(u,extra='')=>`<button class="u ${utype(u.id)} ${sel===u.id?'sel':''} ${u.rel?'rel':''} ${extra}" data-act="unit" data-u="${esc(u.id)}" draggable="true" aria-pressed="${sel===u.id}">${esc(u.id)}${u.alarm>1?`<sup>${u.alarm}</sup>`:''}</button>`;
+function header(inc){
+  const t=T[inc.type];
+  return`<header>
+   <button class="hb" data-act="incs" aria-label="Incidents">☰ ${Object.keys(S.incidents).length}</button>
+   <button class="hb mayday ${inc.mayday&&!inc.mayday.end?'flash':''}" data-act="mayday">MAYDAY</button>
+   <span class="typ">${esc(t.label)}</span>
+   <label class="addr">Address<input id="f-address" data-f="address" value="${esc(inc.address)}" placeholder="Incident address"></label>
+   <label class="sm">Inc #<input id="f-incNo" data-f="incNo" value="${esc(inc.incNo)}"></label>
+   <label class="sm">Tac channel<input id="f-tac" data-f="tac" value="${esc(inc.tac)}"></label>
+   ${inc.type==='structure'||inc.type==='highrise'?`<div class="seg" role="group" aria-label="Strategic mode"><button class="${inc.mode==='Offensive'?'on':''}" data-act="mode" data-v="Offensive">Offensive</button><button class="def ${inc.mode==='Defensive'?'on':''}" data-act="mode" data-v="Defensive">Defensive</button></div>`:''}
+   <div class="seg" role="group" aria-label="Alarm">${[1,2,3,4].map(n=>`<button class="${inc.alarm===n?'on':''}" data-act="alarm" data-v="${n}">${['1st','2nd','3rd','4th'][n-1]}</button>`).join('')}</div>
+   <div class="clock"><div>On scene<b data-since="${inc.created}">0:00</b></div><div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div></div>
+  </header>`;
+}
+function topbar(inc){
+  const el=Math.floor((now()-inc.created)/600000)*10;
+  const alert=el>=10&&el>inc.ackMin;
+  return`<div class="bar ${alert?'alert':''}">
+   ${alert?`<span>${el} minutes on scene. Time for a PAR and progress report.</span><button class="btn" data-act="ack" data-v="${el}">Acknowledge</button>`:`<span>${esc(T[inc.type].alarms)}</span>`}
+   <span class="sp"></span>
+   ${DataSource.ok?'':'<b style="color:var(--redd)">Not saving on this device</b>'}
+   <button class="btn pri" data-act="parall">PAR all</button>
+   <button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button>
+   <button class="btn" data-act="report">Report</button>
+   <button class="btn" data-act="backup">Backup</button>
+  </div>`;
+}
+function unitsCol(inc){
+  const free=inc.units.filter(u=>!u.at&&!u.rel),rel=inc.units.filter(u=>u.rel);
+  const al=[1,2,3,4].map(a=>{const l=free.filter(u=>u.alarm===a);return l.length?`<div class="grp"><h3>${['1st','2nd','3rd','4th'][a-1]} alarm, not assigned</h3><div class="chips">${l.map(u=>unitChip(u)).join('')}</div></div>`:''}).join('');
+  const su=sel&&inc.units.find(u=>u.id===sel);
+  return`<div class="col">
+   ${su?`<div class="selbar"><span>${esc(su.id)}: tap a box${DISTRICT.crews[su.id]?`<br><small style="font-weight:500">Home crew: ${esc(DISTRICT.crews[su.id].join(', '))}</small>`:''}</span>${su.at?'<button data-act="unassign">Unassign</button>':''}<button data-act="release">${su.rel?'Return':'Release'}</button><button data-act="delunit">Remove</button><button data-act="desel">Done</button></div>`:''}
+   <div class="pan"><h2>Units <small>${inc.units.filter(u=>!u.rel).length} on incident</small></h2>
+    <form class="add" data-act="addunits"><input id="unitin" placeholder="E16 L24 C644" autocomplete="off" aria-label="Unit IDs"><select id="unital" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Add</button></form>
+    <p class="hint">Type several at once, or tap a ${esc(DISTRICT.name)} unit below. Then tap a unit and tap a box to assign it.</p>
+    <div class="chips" style="margin-top:6px">${DISTRICT.units.filter(id=>!inc.units.some(u=>u.id===id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.75;min-height:36px;font-size:14px" data-act="quick" data-u="${id}">+ ${id}</button>`).join('')}</div>
+    ${al||'<p class="hint">All units are assigned.</p>'}
+    ${rel.length?`<div class="grp"><h3>Released</h3><div class="chips">${rel.map(u=>unitChip(u)).join('')}</div></div>`:''}
+   </div>
+   <div class="pan"><h2>Legend</h2><div class="chips">${[['E','Engine'],['L','Ladder'],['C','Chief'],['R','Rescue / squad'],['H','Hazmat'],['M','EMS']].map(([c,n])=>`<span class="u ${c}" style="font-size:12px;min-height:30px">${n}</span>`).join('')}</div></div>
+  </div>`;
+}
+function boardCol(inc){
+  return`<div class="col"><div class="board">${inc.tiles.map(t=>{
+    const us=inc.units.filter(u=>u.at===t.id);
+    const late=t.par&&now()-t.par>20*60000;
+    return`<div class="t ${t.cmd?'cmd':''} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
+     <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
+     <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
+     <div class="chips">${us.map(u=>unitChip(u)).join('')}</div>
+     ${t.cmd?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
+    </div>`}).join('')}
+    <button class="t newt" data-act="newtile">+ Add assignment</button></div></div>`;
+}
+function diagram(inc){
+  const t=T[inc.type],f=inc.f;
+  const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
+  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures</h2><div class="dg">
+    <span></span>${inp('expC','C side','Exposure')}<span></span>
+    ${inp('expB','B side','Exposure')}
+    <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
+    ${inp('expD','D side','Exposure')}
+    <span></span>${inp('expA','A side (address)','Street')}<span></span>
+   </div><div class="fl">${inp('occ','Occupancy','e.g. 2-story SFR')}${inp('cond','Conditions','e.g. fire 2nd floor B/C')}</div></div>`;
+  if(t.diagram==='tower'){
+    const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
+    const fh=Math.max(4,Math.min(16,220/n)),H=n*fh+30;
+    let bars='';for(let i=1;i<=n;i++){const y=H-10-i*fh;const c=i===fire?'var(--red)':i===stg?'#ffc04d':(i===fire+1||i===fire-1)&&fire?'color-mix(in srgb,var(--red) 35%,var(--tile))':'var(--tile)';bars+=`<rect x="40" y="${y}" width="90" height="${fh-1}" fill="${c}" stroke="var(--line)"/>`}
+    const lab=(i,txt)=>i?`<text x="138" y="${H-10-i*fh+fh/2+4}" font-size="12" font-weight="700" fill="var(--ink)">${txt}</text>`:'';
+    return`<div class="pan"><h2>Building <small>${n} floors${stg?' · staging '+stg:''}</small></h2><svg class="fig" viewBox="0 0 260 ${H}" style="max-height:300px" role="img" aria-label="Building floors">${bars}<rect x="40" y="${H-10}" width="90" height="4" fill="var(--ink)"/>${lab(fire,'Fire floor '+fire)}${lab(stg,'Staging '+stg)}${fire?`<text x="138" y="${H-10-(fire+1)*fh+fh/2+4}" font-size="11" fill="var(--mute)">Floor above</text>`:''}</svg><div class="fl">${t.fields.map(([k,l])=>inp(k,l)).join('')}</div></div>`;
+  }
+  if(t.diagram==='zones'){
+    const dirs=['N','NE','E','SE','S','SW','W','NW'],w=dirs.indexOf(f.wind),rot=w<0?null:w*45+180;
+    return`<div class="pan"><h2>Zones <small>${w<0?'set wind':'wind from '+esc(f.wind)}</small></h2><svg class="fig" viewBox="0 0 260 170" style="max-height:220px" role="img" aria-label="Hot warm cold zones">
+     <circle cx="130" cy="85" r="80" fill="color-mix(in srgb,#13874a 25%,var(--tile))"/><circle cx="130" cy="85" r="55" fill="color-mix(in srgb,#f2c200 45%,var(--tile))"/><circle cx="130" cy="85" r="28" fill="var(--red)"/>
+     <text x="130" y="89" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">HOT</text><text x="130" y="47" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">WARM</text><text x="130" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">COLD</text>
+     ${rot===null?'':`<g transform="translate(228 40) rotate(${rot})"><path d="M0 -22 L8 6 L0 0 L-8 6 Z" fill="var(--ink)"/></g><text x="228" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">wind</text>`}
+    </svg><div class="fl">${t.fields.map(([k,l])=>{const[lab,o]=l.split('|');return o?`<label>${lab}<select id="fx-${k}" data-x="${k}"><option value="">Set</option>${o.split(',').map(d=>`<option ${f[k]===d?'selected':''}>${d}</option>`).join('')}</select></label>`:inp(k,lab)}).join('')}</div></div>`;
+  }
+  /* patients */
+  const tx={r:0,y:0,g:0,k:0};inc.tx.forEach(x=>tx[x.c]=(tx[x.c]||0)+1);
+  const tot=['r','y','g','k'].reduce((a,c)=>a+inc.pts[c],0),tt=inc.tx.length;
+  return`<div class="pan"><h2>Patients <small>${tot} total · ${tt} transported</small></h2><div class="pt">${[['r','Immediate'],['y','Delayed'],['g','Minor'],['k','Deceased']].map(([c,l])=>`<div class="pc ${c}"><span>${l}</span><b>${inc.pts[c]}</b><span>${c==='k'?'&nbsp;':(inc.pts[c]-tx[c])+' left'}</span><div><button data-act="pt" data-c="${c}" data-v="-1" aria-label="${l} minus">−</button><button data-act="pt" data-c="${c}" data-v="1" aria-label="${l} plus">+</button></div></div>`).join('')}</div>
+   <form class="add" data-act="tx" style="margin-top:8px"><input id="txu" placeholder="Unit" style="flex:1 1 70px" aria-label="Transport unit"><input id="txh" placeholder="Hospital" style="flex:2 1 110px;text-transform:none" aria-label="Hospital"><select id="txc" aria-label="Priority"><option value="r">Red</option><option value="y">Yellow</option><option value="g">Green</option></select><button class="btn pri">Transport</button></form>
+   ${inc.tx.length?`<div style="overflow:auto"><table class="tx"><tr><th>Time</th><th>Unit</th><th>Hospital</th><th>Pri</th></tr>${inc.tx.slice().reverse().map(x=>`<tr><td>${hm(x.t)}</td><td>${esc(x.u)}</td><td>${esc(x.h)}</td><td>${{r:'Red',y:'Yellow',g:'Green'}[x.c]}</td></tr>`).join('')}</table></div>`:''}
+   <div class="fl">${t.fields.map(([k,l])=>inp(k,l)).join('')}</div></div>`;
+}
+function sideCol(inc){
+  const t=T[inc.type];
+  return`<div class="col side">
+   <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
+   ${diagram(inc)}
+   <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<button class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}">${esc(c)}<small>${inc.crit[c]?'Done':'Open'}</small></button>`).join('')}</div></div>
+   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<button class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}">${esc(n)}<small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></button>`}).join('')}</div></div>
+   <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
+    <form class="add" data-act="note"><input id="notein" placeholder="Add a note" style="text-transform:none" aria-label="Note"><button class="btn pri">Log</button></form>
+    <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
+  </div>`;
+}
+function render(){
+  const inc=I();
+  const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart;
+  app.innerHTML=header(inc)+topbar(inc)+`<div class="main">${unitsCol(inc)}${boardCol(inc)}${sideCol(inc)}</div>`;
+  if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+  tick();renderOv();
+}
+function tick(){
+  const n=now();
+  document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(n-+e.dataset.since));
+  const inc=I(),pb=document.getElementById('parbox');if(pb)pb.classList.toggle('due',n-inc.lastPar>20*60000);
+  const el=Math.floor((n-inc.created)/600000)*10;
+  if(el>=10&&el>inc.ackMin&&!document.querySelector('.bar.alert'))render();
+}
+setInterval(()=>tick(),1000);
+
+/* ---------- OVERLAYS ---------- */
+function renderOv(){
+  const inc=I();
+  if(!ovOpen){ov.innerHTML='';return}
+  const o=ovOpen;let h='';
+  if(o.k==='incs')h=`<div class="dlg"><h2>Incidents</h2><div class="inclist">${Object.values(S.incidents).sort((a,b)=>b.created-a.created).map(x=>`<button class="${x.id===S.active?'on':''}" data-act="switch" data-v="${x.id}"><span><b>${esc(x.address||'No address')}</b><br><small>${esc(T[x.type].label)} · ${esc(x.incNo||'no inc #')}</small></span><span>${hm(x.created)}${x.closed?' · closed':''}</span></button>`).join('')}</div>
+    <h2 style="font-size:17px">Start a new incident</h2><div class="types">${Object.entries(T).map(([k,t])=>`<button data-act="newinc" data-v="${k}">${esc(t.label)}<small>${esc(t.sub)}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="closeinc">${inc.closed?'Reopen':'Close'} this incident</button><button class="btn red" data-act="delinc">Delete this incident</button><button class="btn pri" data-act="x">Done</button></div></div>`;
+  if(o.k==='tile'){const t=inc.tiles.find(x=>x.id===o.t);h=`<div class="dlg"><h2>${t?'Edit assignment':'New assignment'}</h2><label>Name<input id="tname" value="${esc(t?t.name:'')}" placeholder="e.g. Division 2, Roof, Exposure B"></label>
+    <div class="types">${['Division 1','Division 2','Roof','Exposure B','Exposure D','Salvage','Overhaul','Rehab','Staging','Ventilation','Medical','Accountability'].map(n=>`<button data-act="tpreset" data-v="${n}" style="min-height:44px">${n}</button>`).join('')}</div>
+    <div class="row">${t?'<button class="btn red" data-act="deltile">Remove box</button>':''}<button class="btn" data-act="x">Cancel</button><button class="btn pri" data-act="savetile">Save</button></div></div>`}
+  if(o.k==='text')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p class="hint" style="margin:0">${esc(o.hint)}</p><textarea id="ta" ${o.ro?'readonly':''}>${esc(o.v)}</textarea><div class="row">${o.imp?'<button class="btn red" data-act="doimport">Restore from text</button>':''}${framed?'':`<button class="btn" data-act="dl">Save file</button><button class="btn" data-act="print">Print</button>`}<button class="btn" data-act="copy">Copy</button><button class="btn pri" data-act="x">Close</button></div><span id="msg" class="hint"></span></div>`;
+  if(o.k==='confirm')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p>${esc(o.body)}</p><div class="row"><button class="btn" data-act="x">Cancel</button><button class="btn red" data-act="${o.act}">${esc(o.ok)}</button></div></div>`;
+  if(o.k==='mayday'){const m=inc.mayday;const ric=inc.tiles.find(x=>/RIC/i.test(x.name));const ricU=ric?inc.units.filter(u=>u.at===ric.id).map(u=>u.id).join(', '):'';
+    h=`<div class="dlg md"><h2><span>MAYDAY</span><b data-since="${m.start}">0:00</b></h2>
+    <div class="fl">${[['loc','Location'],['unit','Unit'],['name','Name'],['asg','Assignment'],['air','Air supply'],['res','Resources needed']].map(([k,l])=>`<label>${l}<input id="md-${k}" data-md="${k}" value="${esc(m.lunar[k]||'')}"></label>`).join('')}</div>
+    ${DISTRICT.crews[(m.lunar.unit||'').toUpperCase().trim()]?`<p style="margin:0">Home crew of ${esc(m.lunar.unit.toUpperCase())}: <b>${esc(DISTRICT.crews[m.lunar.unit.toUpperCase().trim()].join(', '))}</b></p>`:''}
+    <p style="margin:0">RIC: <b>${esc(ricU||'none assigned')}</b> · Tac: <b>${esc(inc.tac||'not set')}</b></p>
+    <div class="ck">${MAYDAY_CK.map(c=>`<button class="ckb ${m.ck[c]?'on':''}" data-act="mdck" data-k="${esc(c)}">${esc(c)}<small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></button>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="mdend">Mayday resolved</button><button class="btn" data-act="x">Back to board</button></div></div>`}
+  ov.innerHTML=h?`<div class="ov" data-act="bg">${h}</div>`:'';
+  tick();
+}
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+
+/* ---------- ACTIONS ---------- */
+function report(inc){
+  const t=T[inc.type],L=[];
+  L.push(`${t.label.toUpperCase()} — ${inc.address||'No address'}`,`Inc #: ${inc.incNo||'-'}   Tac: ${inc.tac||'-'}   Started: ${new Date(inc.created).toLocaleString()}`,`Mode: ${inc.mode}   Alarm: ${inc.alarm}`,'');
+  L.push('ASSIGNMENTS');inc.tiles.forEach(x=>{const us=inc.units.filter(u=>u.at===x.id).map(u=>u.id);if(us.length||x.loc)L.push(`  ${x.name}${x.loc?' ('+x.loc+')':''}: ${us.join(', ')||'-'}${x.par?'  PAR '+hm(x.par):''}`)});
+  const fr=inc.units.filter(u=>!u.at&&!u.rel).map(u=>u.id),rl=inc.units.filter(u=>u.rel).map(u=>u.id);
+  if(fr.length)L.push('  Not assigned: '+fr.join(', '));if(rl.length)L.push('  Released: '+rl.join(', '));
+  L.push('','BENCHMARKS');t.bench.forEach(b=>L.push(`  ${hm(inc.bench[b]||0).replace(/.*/,inc.bench[b]?hm(inc.bench[b]):'--:--')}  ${b}`));
+  const fk=Object.entries(inc.f).filter(([,v])=>v);if(fk.length){L.push('','SCENE');fk.forEach(([k,v])=>L.push(`  ${k}: ${v}`))}
+  if(t.diagram==='patients'){L.push('','PATIENTS',`  Red ${inc.pts.r}  Yellow ${inc.pts.y}  Green ${inc.pts.g}  Black ${inc.pts.k}`);inc.tx.forEach(x=>L.push(`  ${hm(x.t)} ${x.u} → ${x.h} (${x.c})`))}
+  L.push('','CONSIDERATIONS');Object.entries(inc.cons).forEach(([k,v])=>L.push(`  ${hm(v.t)}  ${k}: ${v.v}`));
+  L.push('','LOG');inc.log.forEach(l=>L.push(`  ${hm(l.t)}  ${l.m}`));
+  return L.join('\n');
+}
+function addUnits(txt,al){
+  const inc=I(),ids=txt.toUpperCase().split(/[\s,;]+/).filter(Boolean);if(!ids.length)return;
+  snap();const added=[];
+  ids.forEach(id=>{const ex=inc.units.find(u=>u.id===id);if(ex){ex.rel=false;return}inc.units.push({id,alarm:al,rel:false,at:null});added.push(id)});
+  commit(added.length?`${['1st','2nd','3rd','4th'][al-1]} alarm: ${added.join(', ')} added`:'');
+}
+function assign(uidv,tid){
+  const inc=I(),u=inc.units.find(x=>x.id===uidv),t=inc.tiles.find(x=>x.id===tid);if(!u||!t||u.at===tid)return;
+  snap();u.at=tid;u.rel=false;sel=null;commit(`${u.id} → ${t.name}`);
+}
+app.addEventListener('submit',e=>{e.preventDefault();const a=e.target.dataset.act,inc=I();
+  if(a==='addunits'){const i=document.getElementById('unitin');addUnits(i.value,+document.getElementById('unital').value);i.value='';setTimeout(()=>document.getElementById('unitin')?.focus())}
+  if(a==='note'){const v=document.getElementById('notein').value.trim();if(v){document.getElementById('notein').value='';commit(v,'note')}}
+  if(a==='tx'){const u=document.getElementById('txu').value.trim().toUpperCase(),h=document.getElementById('txh').value.trim(),c=document.getElementById('txc').value;if(!u)return;snap();inc.tx.push({t:now(),u,h,c});commit(`${u} transporting ${({r:'red',y:'yellow',g:'green'})[c]} patient to ${h||'hospital'}`)}
+});
+app.addEventListener('change',e=>{const d=e.target.dataset,inc=I();
+  if(d.f){inc[d.f]=e.target.value;commit()}
+  if(d.loc){const t=inc.tiles.find(x=>x.id===d.loc);t.loc=e.target.value;commit(`${t.name}: ${t.loc}`)}
+  if(d.x){inc.f[d.x]=e.target.value;commit()}
+});
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,inc=I(),d=el.dataset;
+  if(el.tagName==='FORM'||el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='LABEL')return;
+  if(a==='bg'){if(e.target===el&&ovOpen?.k!=='mayday'){ovOpen=null;renderOv()}return}
+  if(a==='tile'){if(e.target.closest('input,button'))return;if(sel)assign(sel,d.t);return}
+  switch(a){
+   case'quick':addUnits(d.u,inc.alarm);break;
+   case'unit':{e.stopPropagation();sel=sel===d.u?null:d.u;render();break}
+   case'desel':sel=null;render();break;
+   case'unassign':{const u=inc.units.find(x=>x.id===sel);snap();const tn=inc.tiles.find(x=>x.id===u.at)?.name;u.at=null;sel=null;commit(`${u.id} unassigned from ${tn}`);break}
+   case'release':{const u=inc.units.find(x=>x.id===sel);snap();u.rel=!u.rel;u.at=null;sel=null;commit(`${u.id} ${u.rel?'released':'returned to incident'}`);break}
+   case'delunit':{snap();inc.units=inc.units.filter(x=>x.id!==sel);const id=sel;sel=null;commit(`${id} removed`);break}
+   case'mode':snap();inc.mode=d.v;commit(`Strategic mode: ${d.v}`);break;
+   case'alarm':snap();inc.alarm=+d.v;commit(`${['1st','2nd','3rd','4th'][d.v-1]} alarm`);break;
+   case'par':{const t=inc.tiles.find(x=>x.id===d.t);snap();t.par=now();commit(`PAR ${t.name}: ${inc.units.filter(u=>u.at===t.id).map(u=>u.id).join(', ')}`,'par');break}
+   case'parall':{snap();const ts=now();inc.tiles.forEach(t=>{if(!t.cmd&&inc.units.some(u=>u.at===t.id))t.par=ts});inc.lastPar=ts;commit('PAR complete, all assignments','par');break}
+   case'ack':snap();inc.ackMin=+d.v;commit(`${d.v} min elapsed time acknowledged`);break;
+   case'bench':{snap();const k=d.k;if(inc.bench[k]){delete inc.bench[k];commit(`Benchmark cleared: ${k}`,'bench')}else{inc.bench[k]=now();commit(k,'bench')}break}
+   case'crit':{snap();inc.crit[d.k]=inc.crit[d.k]?0:1;commit(inc.crit[d.k]?`${d.k}: addressed`:'');break}
+   case'cons':{snap();const[n,...opts]=d.k.split('|'),c=inc.cons[n];const seq=opts.length?opts:['Requested','On scene'];const i=c?seq.indexOf(c.v)+1:0;if(i>=seq.length)delete inc.cons[n];else inc.cons[n]={v:seq[i],t:now()};commit(inc.cons[n]?`${n}: ${inc.cons[n].v}`:`${n}: cleared`);break}
+   case'pt':{snap();inc.pts[d.c]=Math.max(0,inc.pts[d.c]+ +d.v);commit();break}
+   case'undo':{const p=undo.pop();if(p){S.incidents[S.active]=JSON.parse(p);DataSource.save(S);render()}break}
+   case'newtile':ovOpen={k:'tile'};renderOv();setTimeout(()=>document.getElementById('tname')?.focus());break;
+   case'edittile':ovOpen={k:'tile',t:d.t};renderOv();break;
+   case'tpreset':document.getElementById('tname').value=d.v;break;
+   case'savetile':{const n=document.getElementById('tname').value.trim();if(!n)return;snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);if(t){t.name=n}else inc.tiles.push({id:uid(),name:n,loc:'',par:null});ovOpen=null;commit(t?'':`Assignment added: ${n}`);break}
+   case'deltile':{snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);inc.units.forEach(u=>{if(u.at===t.id)u.at=null});inc.tiles=inc.tiles.filter(x=>x!==t);ovOpen=null;commit(`Assignment removed: ${t.name}`);break}
+   case'incs':ovOpen={k:'incs'};renderOv();break;
+   case'switch':S.active=d.v;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
+   case'newinc':{const n=newIncident(d.v);S.incidents[n.id]=n;S.active=n.id;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();setTimeout(()=>document.getElementById('f-address')?.focus());break}
+   case'closeinc':snap();inc.closed=!inc.closed;ovOpen=null;commit(inc.closed?'Incident closed':'Incident reopened');break;
+   case'delinc':ovOpen={k:'confirm',title:'Delete this incident?',body:'This removes '+(inc.address||'this incident')+' and its log from this device. Use Report first if you need a copy.',ok:'Delete',act:'dodel'};renderOv();break;
+   case'dodel':{delete S.incidents[S.active];let k=Object.keys(S.incidents)[0];if(!k){const n=newIncident('structure');S.incidents[n.id]=n;k=n.id}S.active=k;undo=[];ovOpen=null;DataSource.save(S);render();break}
+   case'report':ovOpen={k:'text',title:'Incident report',hint:'Copy this into your report or email it to yourself.',v:report(inc),ro:1,fn:'incident-'+(inc.incNo||hm(inc.created).replace(':',''))+'.txt'};renderOv();break;
+   case'backup':ovOpen={k:'text',title:'Backup and restore',hint:'Copy this text to save every incident. To move to another device, paste a backup here and tap Restore.',v:JSON.stringify(S),imp:1,fn:'command-board-backup.json'};renderOv();break;
+   case'doimport':{try{const n=JSON.parse(document.getElementById('ta').value);if(!n.incidents)throw 0;S=n;if(!S.incidents[S.active])S.active=Object.keys(S.incidents)[0];undo=[];ovOpen=null;DataSource.save(S);render()}catch(x){document.getElementById('msg').textContent='That text is not a command board backup.'}break}
+   case'copy':{const ta=document.getElementById('ta');const m=document.getElementById('msg');(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>m.textContent='Copied.',()=>{ta.select();m.textContent='Selected. Press copy on your keyboard.'});break}
+   case'dl':{try{const b=new Blob([document.getElementById('ta').value],{type:'text/plain'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=ovOpen.fn;l.click()}catch(x){}break}
+   case'print':{ovOpen=null;renderOv();try{window.print()}catch(x){}break}
+   case'mayday':{if(!inc.mayday||inc.mayday.end){snap();inc.mayday={start:now(),lunar:{},ck:{}};logit('MAYDAY declared','mayday');DataSource.save(S);render()}ovOpen={k:'mayday'};renderOv();break}
+   case'mdck':{const m=inc.mayday;m.ck[d.k]=m.ck[d.k]?0:now();if(m.ck[d.k])logit('MAYDAY: '+d.k,'mayday');DataSource.save(S);render();break}
+   case'mdend':{inc.mayday.end=now();ovOpen=null;commit('MAYDAY resolved ('+dur(inc.mayday.end-inc.mayday.start)+')','mayday');break}
+   case'x':ovOpen=null;renderOv();break;
+  }
+});
+ov.addEventListener('change',e=>{const d=e.target.dataset,inc=I();if(d.md){inc.mayday.lunar[d.md]=e.target.value;logit(`MAYDAY ${d.md}: ${e.target.value}`,'mayday');DataSource.save(S);if(d.md==='unit')renderOv()}});
+/* drag and drop for mouse users */
+app.addEventListener('dragstart',e=>{const u=e.target.closest('[data-u]');if(u){drag=u.dataset.u;e.dataTransfer.setData('text/plain',drag)}});
+app.addEventListener('dragover',e=>{const t=e.target.closest('.t[data-t]');if(t&&drag){e.preventDefault();t.classList.add('drop')}});
+app.addEventListener('dragleave',e=>{const t=e.target.closest('.t[data-t]');if(t)t.classList.remove('drop')});
+app.addEventListener('drop',e=>{const t=e.target.closest('.t[data-t]');if(t&&drag){e.preventDefault();assign(drag,t.dataset.t)}drag=null});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(ovOpen&&ovOpen.k!=='mayday'){ovOpen=null;renderOv()}else if(sel){sel=null;render()}}});
+
+/* offline install when hosted on its own https address */
+if(!framed&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+render();
+}
+</script>
+</body>
+</html>
