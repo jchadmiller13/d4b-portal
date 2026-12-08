@@ -66,6 +66,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .u.sel{outline:4px solid var(--sel);outline-offset:2px}
 .u.rel{opacity:.45;box-shadow:none}
 .u.mine{border-style:dashed;border-color:#fff}
+.dseg{border-color:var(--line);margin-top:8px;flex-wrap:wrap}.dseg button{flex:1 1 auto;background:var(--tile);color:var(--ink);min-height:36px;padding:0 9px;font-size:13px}.dseg button.on{background:var(--ink);color:var(--bg)}
 .selbar{position:sticky;top:0;z-index:3;background:var(--sel);color:#fff;border-radius:8px;padding:8px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700}
 .selbar button{background:#fff;color:#000;border:0;border-radius:6px;min-height:40px;padding:0 10px;font-weight:700}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-content:start}
@@ -167,6 +168,17 @@ const DataSource={
 const DISTRICT={name:'District 4-B',units:['C644','E03','E10','E15','E16','E17','E19','E24','L24'],
  crews:{}};
 
+/* Department companies by district (TFD company list). Unit IDs match the format used above. */
+const DISTRICTS={
+ 'Dist 1':['C641','E02','L02','E04','L04','R04','AL4','E05','E07','L07','E12','E13'],
+ 'Dist 2':['C642','E21','E22','L22','E27','L27','E31','L31','E66','L66'],
+ 'Dist 3':['C643','E06','E14','E18','E23','L23','E26','L26','E29','L29'],
+ 'Dist 4':['C644','E03','E10','E15','E16','E17','E19','E24','L24','AL4'],
+ 'Dist 5':['C645','E09','E20','L20','E25','E28','L28','E32','L32','E33','AL5']};
+let pickD='Dist 4';
+const picker=(inc,act,skip)=>`<div class="seg dseg" role="group" aria-label="District">${Object.keys(DISTRICTS).map(k=>`<button class="${k===pickD?'on':''}" data-act="pickd" data-v="${k}">${k.replace('Dist ','D')}</button>`).join('')}${(S.recent||[]).length?`<button class="${pickD==='Recent'?'on':''}" data-act="pickd" data-v="Recent">Recent</button>`:''}</div>
+ <div class="chips" style="margin-top:6px">${(pickD==='Recent'?(S.recent||[]):DISTRICTS[pickD]||[]).filter(id=>!skip(id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.8;min-height:36px;font-size:14px" data-act="${act}" data-u="${id}">+ ${id}</button>`).join('')||'<span class="hint">All of these are already on the incident.</span>'}</div>`;
+
 /* ---------- INCIDENT TEMPLATES ---------- */
 const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light unit','Red Cross'];
 const T={
@@ -214,7 +226,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const dur=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
-const utype=id=>{const s=id.toUpperCase();if(/^(HM|HZ)/.test(s))return'H';if(/^(E|ENG)\d/.test(s))return'E';if(/^(L|T|TL|LAD|Q|TW)\d/.test(s))return'L';if(/^(C|D|BC|DC|BAT|CH|DIST)\d/.test(s))return'C';if(/^(R|RES|SQ|S)\d/.test(s))return'R';if(/^(M|EMS|A|MED|AMB)\d/.test(s))return'M';return'O'};
+const utype=id=>{const s=id.toUpperCase();if(/^(HM|HZ)/.test(s))return'H';if(/^(E|ENG)\d/.test(s))return'E';if(/^(L|T|TL|LAD|Q|TW)\d/.test(s))return'L';if(/^(C|D|BC|DC|BAT|CH|DIST)\d/.test(s))return'C';if(/^(R|RES|SQ|S|AL)\d/.test(s))return'R';if(/^(M|EMS|A|MED|AMB)\d/.test(s))return'M';return'O'};
 
 function newIncident(type,sample){
   const t=T[type],ts=now();
@@ -283,12 +295,12 @@ function unitsCol(inc){
    ${su?`<div class="selbar"><span>${esc(su.id)}: tap a box${DISTRICT.crews[su.id]?`<br><small style="font-weight:500">Home crew: ${esc(DISTRICT.crews[su.id].join(', '))}</small>`:''}</span>${su.at?'<button data-act="unassign">Unassign</button>':''}<button data-act="release">${su.rel?'Return':'Release'}</button><button data-act="delunit">Remove</button><button data-act="desel">Done</button></div>`:''}
    <div class="pan"><h2>Units <small>${inc.units.filter(u=>!u.rel).length} on incident</small></h2>
     <form class="add" data-act="addunits"><input id="unitin" placeholder="E16 L24 C644" autocomplete="off" aria-label="Unit IDs"><select id="unital" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Add</button></form>
-    <p class="hint">Type any unit, including other districts and mutual aid, or tap a recent one below. Then tap a unit and tap a box to assign it.</p>
-    <div class="chips" style="margin-top:6px">${[...DISTRICT.units,...(S.recent||[])].filter(id=>!inc.units.some(u=>u.id===id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.75;min-height:36px;font-size:14px" data-act="quick" data-u="${id}">+ ${id}</button>`).join('')}</div>
+    <p class="hint">Type any unit, or pick one by district below. Then tap a unit and tap a box to assign it.</p>
+    ${picker(inc,'quick',id=>inc.units.some(u=>u.id===id))}
     ${al||'<p class="hint">All units are assigned.</p>'}
     ${rel.length?`<div class="grp"><h3>Released</h3><div class="chips">${rel.map(u=>unitChip(u)).join('')}</div></div>`:''}
    </div>
-   <div class="pan"><h2>Legend</h2><div class="chips">${[['E','Engine'],['L','Ladder'],['C','Chief'],['R','Rescue / squad'],['H','Hazmat'],['M','EMS']].map(([c,n])=>`<span class="u ${c}" style="font-size:12px;min-height:30px">${n}</span>`).join('')}</div></div>
+   <div class="pan"><h2>Legend</h2><div class="chips">${[['E','Engine'],['L','Ladder'],['C','Chief'],['R','Rescue / squad / A&L'],['H','Hazmat'],['M','EMS']].map(([c,n])=>`<span class="u ${c}" style="font-size:12px;min-height:30px">${n}</span>`).join('')}</div></div>
   </div>`;
 }
 function boardCol(inc){
@@ -376,11 +388,11 @@ function renderOv(){
     <div class="types">${['Division 1','Division 2','Roof','Exposure B','Exposure D','Salvage','Overhaul','Rehab','Staging','Ventilation','Medical','Accountability'].map(n=>`<button data-act="tpreset" data-v="${n}" style="min-height:44px">${n}</button>`).join('')}</div>
     <div class="row">${t?'<button class="btn red" data-act="deltile">Remove box</button>':''}<button class="btn" data-act="x">Cancel</button><button class="btn pri" data-act="savetile">Save</button></div></div>`}
   if(o.k==='text')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p class="hint" style="margin:0">${esc(o.hint)}</p><textarea id="ta" ${o.ro?'readonly':''}>${esc(o.v)}</textarea><div class="row">${o.imp?'<button class="btn red" data-act="doimport">Restore from text</button>':''}${framed?'':`<button class="btn" data-act="dl">Save file</button><button class="btn" data-act="print">Print</button>`}<button class="btn" data-act="copy">Copy</button><button class="btn pri" data-act="x">Close</button></div><span id="msg" class="hint"></span></div>`;
-  if(o.k==='tadd'){const t=inc.tiles.find(x=>x.id===o.t);const pool=[...DISTRICT.units,...(S.recent||[])].filter(id=>!inc.units.some(u=>u.id===id&&u.at===o.t));const free=inc.units.filter(u=>!u.at&&!u.rel).map(u=>u.id);
+  if(o.k==='tadd'){const t=inc.tiles.find(x=>x.id===o.t);const free=inc.units.filter(u=>!u.at&&!u.rel).map(u=>u.id);
     h=`<div class="dlg"><h2>Add to ${esc(t.name)}</h2><form class="add" data-act="taddform"><input id="taddin" placeholder="E41 L30 SQ1" autocomplete="off" aria-label="Unit IDs"><select id="taddal" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Assign</button></form>
     <p class="hint" style="margin:0">Type any company, from any district or mutual aid. Separate several with spaces.</p>
     ${free.length?`<h3 style="font-size:13px">On scene, not assigned</h3><div class="chips">${free.map(id=>`<button class="u ${utype(id)}" data-act="taddq" data-u="${esc(id)}">${esc(id)}</button>`).join('')}</div>`:''}
-    <h3 style="font-size:13px">Your district and recent units</h3><div class="chips">${pool.filter(id=>!free.includes(id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.8" data-act="taddq" data-u="${esc(id)}">+ ${esc(id)}</button>`).join('')}</div>
+    <h3 style="font-size:13px">Pick by district</h3>${picker(inc,'taddq',id=>inc.units.some(u=>u.id===id&&u.at===o.t)||free.includes(id))}
     <div class="row"><button class="btn pri" data-act="x">Done</button></div></div>`}
   if(o.k==='confirm')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p>${esc(o.body)}</p><div class="row"><button class="btn" data-act="x">Cancel</button><button class="btn red" data-act="${o.act}">${esc(o.ok)}</button></div></div>`;
   if(o.k==='mayday'){const m=inc.mayday;const ric=inc.tiles.find(x=>/RIC/i.test(x.name));const ricU=ric?inc.units.filter(u=>u.at===ric.id).map(u=>u.id).join(', '):'';
@@ -438,6 +450,7 @@ document.addEventListener('click',e=>{
   if(a==='bg'){if(e.target===el&&ovOpen?.k!=='mayday'){ovOpen=null;renderOv()}return}
   if(a==='tile'){if(e.target.closest('input,button'))return;if(sel)assign(sel,d.t);return}
   switch(a){
+   case'pickd':pickD=d.v;render();break;
    case'quick':addUnits(d.u,inc.alarm);break;
    case'tileadd':ovOpen={k:'tadd',t:d.t};renderOv();setTimeout(()=>document.getElementById('taddin')?.focus());break;
    case'taddq':addUnits(d.u,inc.alarm,ovOpen.t);break;
