@@ -92,8 +92,20 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .ckb small{font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
+.org{display:flex;flex-direction:column;align-items:stretch;padding-bottom:10px}
+.org-ic{display:flex;justify-content:center;position:relative;padding-bottom:18px}
+.org-ic .t{width:min(260px,100%);border:2px solid var(--ink);border-top:6px solid var(--ink)}
+.org-ic::after,.org-row.staff::after{content:"";position:absolute;left:50%;bottom:0;height:18px;border-left:2px solid var(--ink)}
+.org-l{font-size:12px;font-weight:700;color:var(--mute);text-align:center;margin:0 0 4px}
+.org-row{display:grid;gap:10px;position:relative;border-top:2px solid var(--ink);padding-top:14px}
+.org-row.staff{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding-bottom:22px;margin-bottom:0}
+.org-row.tac{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.org-c{position:relative;display:flex;flex-direction:column;gap:8px}
+.org-c::before{content:"";position:absolute;left:50%;top:-14px;height:14px;border-left:2px solid var(--ink)}
+.org-sub{position:relative;padding-left:14px}
+.org-sub::before{content:"";position:absolute;left:4px;top:-8px;bottom:50%;width:10px;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.t.staff{min-height:96px;background:color-mix(in srgb,var(--ink) 5%,var(--tile))}
 .mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-height:0}
-.mid .board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .scene{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .dg .ca{grid-column:1/-1;justify-self:center;width:min(220px,100%);text-align:center}
 .dg{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:8px;align-items:center}
@@ -172,7 +184,7 @@ const DataSource={
   subscribe(incNo,cb){return()=>{}}
 };
 
-/* District unit list. Add home crews here as {E03:['Name',...]} if wanted (this copy is public, so names are left out).
+/* District roster, from the TFD District 4-B portal (home crews, B platoon).
    A CAD feed or the portal can replace this list later. */
 const DISTRICT={name:'District 4-B',units:['C644','E03','E10','E15','E16','E17','E19','E24','L24'],
  crews:{}};
@@ -318,17 +330,29 @@ function unitsCol(inc){
    <div class="pan"><h2>Legend</h2><div class="chips">${[['E','Engine'],['L','Ladder'],['C','Chief'],['R','Rescue / squad / A&L'],['H','Hazmat'],['M','EMS']].map(([c,n])=>`<span class="u ${c}" style="font-size:12px;min-height:30px">${n}</span>`).join('')}</div></div>
   </div>`;
 }
-function boardCol(inc){
-  return`<div class="mid"><div class="col"><div class="board">${inc.tiles.map(t=>{
-    const us=inc.units.filter(u=>u.at===t.id);
-    const late=t.par&&now()-t.par>20*60000;
-    return`<div class="t ${t.cmd?'cmd':''} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
+const lvlOf=t=>/^(I\/?C|IC)$/i.test(t.name)?'ic':/^(S\/O|PIO|EMS|Ops|Operations|Logistics|Plans|Liaison|Finance)\b/i.test(t.name)?'staff':'tac';
+function tileHtml(inc,t){
+  const us=inc.units.filter(u=>u.at===t.id);
+  const late=t.par&&now()-t.par>20*60000;
+  return`<div class="t ${lvlOf(t)} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
      <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink);font-size:20px">+</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
      <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
      <div class="chips">${us.map(u=>unitChip(u)).join('')}</div>
-     ${t.cmd?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
-    </div>`}).join('')}
-    <button class="t newt" data-act="newtile">+ Add assignment</button></div></div><div class="col">${diagram(inc)}</div></div>`;
+     ${t.cmd||lvlOf(t)!=='tac'?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
+    </div>`;
+}
+function boardCol(inc){
+  const ic=inc.tiles.filter(t=>lvlOf(t)==='ic'),staff=inc.tiles.filter(t=>lvlOf(t)==='staff'),tac=inc.tiles.filter(t=>lvlOf(t)==='tac');
+  /* a box named "2nd ..." sits under the box with the rest of its name, like 2nd water supply under water supply */
+  const subOf=t=>{const m=t.name.match(/^2nd\s+(.+)$/i);return m?tac.find(x=>x!==t&&x.name.toLowerCase()===m[1].toLowerCase()):null};
+  const tops=tac.filter(t=>!subOf(t));
+  return`<div class="mid"><div class="col"><div class="org">
+    <div class="org-ic">${ic.map(t=>tileHtml(inc,t)).join('')||'<div class="hint">No command box</div>'}</div>
+    ${staff.length?`<div class="org-l">Command staff</div><div class="org-row staff">${staff.map(t=>`<div class="org-c">${tileHtml(inc,t)}</div>`).join('')}</div>`:''}
+    <div class="org-l">Tactical assignments</div>
+    <div class="org-row tac">${tops.map(t=>`<div class="org-c">${tileHtml(inc,t)}${tac.filter(x=>subOf(x)===t).map(x=>`<div class="org-sub">${tileHtml(inc,x)}</div>`).join('')}</div>`).join('')}
+     <div class="org-c"><button class="t newt" data-act="newtile">+ Add assignment</button></div></div>
+   </div></div><div class="col">${diagram(inc)}</div></div>`;
 }
 function diagram(inc){
   const t=T[inc.type],f=inc.f;
