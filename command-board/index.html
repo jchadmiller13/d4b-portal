@@ -250,7 +250,10 @@ function sampleStructure(inc){
 }
 
 let S=DataSource.load();
-if(!S||!S.incidents){const inc=newIncident('structure',sampleStructure);S={incidents:{[inc.id]:inc},active:inc.id}}
+if(!S||!S.incidents)S={incidents:{},active:null};
+/* drop the old example incident, and always start on the home screen */
+for(const [k,v] of Object.entries(S.incidents))if(/\(example\)/.test(v.address||'')&&v.incNo==='F26-000123')delete S.incidents[k];
+S.active=null;
 let sel=null,undo=[],drag=null,ovOpen=null;
 const I=()=>S.incidents[S.active];
 function commit(msg,k){const inc=I();if(msg)inc.log.push({t:now(),k:k||'u',m:msg});DataSource.save(S);render()}
@@ -264,7 +267,7 @@ const unitChip=(u,extra='')=>`<button class="u ${utype(u.id)} ${sel===u.id?'sel'
 function header(inc){
   const t=T[inc.type];
   return`<header>
-   <button class="hb" data-act="incs" aria-label="Incidents">☰ ${Object.keys(S.incidents).length}</button>
+   <button class="hb" data-act="incs" aria-label="Home: all incidents">☰ Home</button>
    <button class="hb mayday ${inc.mayday&&!inc.mayday.end?'flash':''}" data-act="mayday">MAYDAY</button>
    <span class="typ">${esc(t.label)}</span>
    <label class="addr">Address<input id="f-address" data-f="address" value="${esc(inc.address)}" placeholder="Incident address"></label>
@@ -286,6 +289,8 @@ function topbar(inc){
    <button class="btn" data-act="undo" ${undo.length?'':'disabled'}>Undo</button>
    <button class="btn" data-act="report">Report</button>
    <button class="btn" data-act="backup">Backup</button>
+   <button class="btn" data-act="closeinc">Close incident</button>
+   <button class="btn" data-act="delinc" aria-label="Delete incident">Delete</button>
   </div>`;
 }
 function unitsCol(inc){
@@ -361,8 +366,20 @@ function sideCol(inc){
     <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
   </div>`;
 }
+function home(){
+  const all=Object.values(S.incidents).sort((a,b)=>b.created-a.created),open=all.filter(x=>!x.closed),closed=all.filter(x=>x.closed);
+  const row=x=>`<button data-act="switch" data-v="${x.id}"><span><b>${esc(x.address||'No address')}</b><br><small>${esc(T[x.type].label)} · ${esc(x.incNo||'no inc #')}${x.tac?' · '+esc(x.tac):''}</small></span><span>${new Date(x.created).toLocaleDateString()} ${hm(x.created)}</span></button>`;
+  return`<header><span class="typ">Command board</span><b style="font-size:18px">${esc(DISTRICT.name)}</b><span style="margin-left:auto"></span><button class="hb" data-act="backup">Backup</button></header>
+  <div class="bar"><span>No incident open. Start one when you need it.</span></div>
+  <div style="padding:16px;max-width:1000px;width:100%;margin:0 auto;display:grid;gap:14px;align-content:start">
+   <div class="pan"><h2 style="font-size:20px">Start a new incident</h2><div class="types">${Object.entries(T).map(([k,t])=>`<button data-act="newinc" data-v="${k}">${esc(t.label)}<small>${esc(t.sub)}</small></button>`).join('')}</div></div>
+   ${open.length?`<div class="pan"><h2 style="font-size:20px">Open incidents <small>${open.length}</small></h2><div class="inclist">${open.map(row).join('')}</div></div>`:''}
+   ${closed.length?`<details class="pan"><summary style="font-weight:700;min-height:32px">Closed incidents (${closed.length})</summary><div class="inclist" style="margin-top:8px">${closed.map(row).join('')}</div></details>`:''}
+  </div>`;
+}
 function render(){
   const inc=I();
+  if(!inc){app.innerHTML=home();renderOv();return}
   const ae=document.activeElement,fid=ae&&ae.id,pos=ae&&ae.selectionStart;
   app.innerHTML=header(inc)+topbar(inc)+`<div class="main">${unitsCol(inc)}${boardCol(inc)}${sideCol(inc)}</div>`;
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -371,7 +388,7 @@ function render(){
 function tick(){
   const n=now();
   document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(n-+e.dataset.since));
-  const inc=I(),pb=document.getElementById('parbox');if(pb)pb.classList.toggle('due',n-inc.lastPar>20*60000);
+  const inc=I();if(!inc)return;const pb=document.getElementById('parbox');if(pb)pb.classList.toggle('due',n-inc.lastPar>20*60000);
   const el=Math.floor((n-inc.created)/600000)*10;
   if(el>=10&&el>inc.ackMin&&!document.querySelector('.bar.alert'))render();
 }
@@ -379,7 +396,7 @@ setInterval(()=>tick(),1000);
 
 /* ---------- OVERLAYS ---------- */
 function renderOv(){
-  const inc=I();
+  const inc=I()||{};
   if(!ovOpen){ov.innerHTML='';return}
   const o=ovOpen;let h='';
   if(o.k==='incs')h=`<div class="dlg"><h2>Incidents</h2><div class="inclist">${Object.values(S.incidents).sort((a,b)=>b.created-a.created).map(x=>`<button class="${x.id===S.active?'on':''}" data-act="switch" data-v="${x.id}"><span><b>${esc(x.address||'No address')}</b><br><small>${esc(T[x.type].label)} · ${esc(x.incNo||'no inc #')}</small></span><span>${hm(x.created)}${x.closed?' · closed':''}</span></button>`).join('')}</div>
@@ -475,15 +492,16 @@ document.addEventListener('click',e=>{
    case'tpreset':document.getElementById('tname').value=d.v;break;
    case'savetile':{const n=document.getElementById('tname').value.trim();if(!n)return;snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);if(t){t.name=n}else inc.tiles.push({id:uid(),name:n,loc:'',par:null});ovOpen=null;commit(t?'':`Assignment added: ${n}`);break}
    case'deltile':{snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);inc.units.forEach(u=>{if(u.at===t.id)u.at=null});inc.tiles=inc.tiles.filter(x=>x!==t);ovOpen=null;commit(`Assignment removed: ${t.name}`);break}
-   case'incs':ovOpen={k:'incs'};renderOv();break;
-   case'switch':S.active=d.v;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
+   case'incs':S.active=null;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
+   case'switch':if(S.incidents[d.v].closed){S.incidents[d.v].closed=false;S.incidents[d.v].log.push({t:now(),k:'sys',m:'Incident reopened'})}S.active=d.v;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
    case'newinc':{const n=newIncident(d.v);S.incidents[n.id]=n;S.active=n.id;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();setTimeout(()=>document.getElementById('f-address')?.focus());break}
-   case'closeinc':snap();inc.closed=!inc.closed;ovOpen=null;commit(inc.closed?'Incident closed':'Incident reopened');break;
+   case'closeinc':ovOpen={k:'confirm',title:'Close this incident?',body:'It moves to Closed incidents on the home screen. You can reopen it from there.',ok:'Close incident',act:'doclose'};renderOv();break;
+   case'doclose':inc.closed=true;logit('Incident closed');S.active=null;ovOpen=null;undo=[];DataSource.save(S);render();break;
    case'delinc':ovOpen={k:'confirm',title:'Delete this incident?',body:'This removes '+(inc.address||'this incident')+' and its log from this device. Use Report first if you need a copy.',ok:'Delete',act:'dodel'};renderOv();break;
-   case'dodel':{delete S.incidents[S.active];let k=Object.keys(S.incidents)[0];if(!k){const n=newIncident('structure');S.incidents[n.id]=n;k=n.id}S.active=k;undo=[];ovOpen=null;DataSource.save(S);render();break}
+   case'dodel':{delete S.incidents[S.active];S.active=null;undo=[];ovOpen=null;DataSource.save(S);render();break}
    case'report':ovOpen={k:'text',title:'Incident report',hint:'Copy this into your report or email it to yourself.',v:report(inc),ro:1,fn:'incident-'+(inc.incNo||hm(inc.created).replace(':',''))+'.txt'};renderOv();break;
    case'backup':ovOpen={k:'text',title:'Backup and restore',hint:'Copy this text to save every incident. To move to another device, paste a backup here and tap Restore.',v:JSON.stringify(S),imp:1,fn:'command-board-backup.json'};renderOv();break;
-   case'doimport':{try{const n=JSON.parse(document.getElementById('ta').value);if(!n.incidents)throw 0;S=n;if(!S.incidents[S.active])S.active=Object.keys(S.incidents)[0];undo=[];ovOpen=null;DataSource.save(S);render()}catch(x){document.getElementById('msg').textContent='That text is not a command board backup.'}break}
+   case'doimport':{try{const n=JSON.parse(document.getElementById('ta').value);if(!n.incidents)throw 0;S=n;S.active=null;undo=[];ovOpen=null;DataSource.save(S);render()}catch(x){document.getElementById('msg').textContent='That text is not a command board backup.'}break}
    case'copy':{const ta=document.getElementById('ta');const m=document.getElementById('msg');(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>m.textContent='Copied.',()=>{ta.select();m.textContent='Selected. Press copy on your keyboard.'});break}
    case'dl':{try{const b=new Blob([document.getElementById('ta').value],{type:'text/plain'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=ovOpen.fn;l.click()}catch(x){}break}
    case'print':{ovOpen=null;renderOv();try{window.print()}catch(x){}break}
