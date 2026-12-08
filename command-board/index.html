@@ -283,8 +283,8 @@ function unitsCol(inc){
    ${su?`<div class="selbar"><span>${esc(su.id)}: tap a box${DISTRICT.crews[su.id]?`<br><small style="font-weight:500">Home crew: ${esc(DISTRICT.crews[su.id].join(', '))}</small>`:''}</span>${su.at?'<button data-act="unassign">Unassign</button>':''}<button data-act="release">${su.rel?'Return':'Release'}</button><button data-act="delunit">Remove</button><button data-act="desel">Done</button></div>`:''}
    <div class="pan"><h2>Units <small>${inc.units.filter(u=>!u.rel).length} on incident</small></h2>
     <form class="add" data-act="addunits"><input id="unitin" placeholder="E16 L24 C644" autocomplete="off" aria-label="Unit IDs"><select id="unital" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Add</button></form>
-    <p class="hint">Type several at once, or tap a ${esc(DISTRICT.name)} unit below. Then tap a unit and tap a box to assign it.</p>
-    <div class="chips" style="margin-top:6px">${DISTRICT.units.filter(id=>!inc.units.some(u=>u.id===id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.75;min-height:36px;font-size:14px" data-act="quick" data-u="${id}">+ ${id}</button>`).join('')}</div>
+    <p class="hint">Type any unit, including other districts and mutual aid, or tap a recent one below. Then tap a unit and tap a box to assign it.</p>
+    <div class="chips" style="margin-top:6px">${[...DISTRICT.units,...(S.recent||[])].filter(id=>!inc.units.some(u=>u.id===id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.75;min-height:36px;font-size:14px" data-act="quick" data-u="${id}">+ ${id}</button>`).join('')}</div>
     ${al||'<p class="hint">All units are assigned.</p>'}
     ${rel.length?`<div class="grp"><h3>Released</h3><div class="chips">${rel.map(u=>unitChip(u)).join('')}</div></div>`:''}
    </div>
@@ -296,7 +296,7 @@ function boardCol(inc){
     const us=inc.units.filter(u=>u.at===t.id);
     const late=t.par&&now()-t.par>20*60000;
     return`<div class="t ${t.cmd?'cmd':''} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
-     <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
+     <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink)">+ Unit</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
      <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
      <div class="chips">${us.map(u=>unitChip(u)).join('')}</div>
      ${t.cmd?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
@@ -376,6 +376,12 @@ function renderOv(){
     <div class="types">${['Division 1','Division 2','Roof','Exposure B','Exposure D','Salvage','Overhaul','Rehab','Staging','Ventilation','Medical','Accountability'].map(n=>`<button data-act="tpreset" data-v="${n}" style="min-height:44px">${n}</button>`).join('')}</div>
     <div class="row">${t?'<button class="btn red" data-act="deltile">Remove box</button>':''}<button class="btn" data-act="x">Cancel</button><button class="btn pri" data-act="savetile">Save</button></div></div>`}
   if(o.k==='text')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p class="hint" style="margin:0">${esc(o.hint)}</p><textarea id="ta" ${o.ro?'readonly':''}>${esc(o.v)}</textarea><div class="row">${o.imp?'<button class="btn red" data-act="doimport">Restore from text</button>':''}${framed?'':`<button class="btn" data-act="dl">Save file</button><button class="btn" data-act="print">Print</button>`}<button class="btn" data-act="copy">Copy</button><button class="btn pri" data-act="x">Close</button></div><span id="msg" class="hint"></span></div>`;
+  if(o.k==='tadd'){const t=inc.tiles.find(x=>x.id===o.t);const pool=[...DISTRICT.units,...(S.recent||[])].filter(id=>!inc.units.some(u=>u.id===id&&u.at===o.t));const free=inc.units.filter(u=>!u.at&&!u.rel).map(u=>u.id);
+    h=`<div class="dlg"><h2>Add to ${esc(t.name)}</h2><form class="add" data-act="taddform"><input id="taddin" placeholder="E41 L30 SQ1" autocomplete="off" aria-label="Unit IDs"><select id="taddal" aria-label="Alarm">${[1,2,3,4].map(n=>`<option value="${n}" ${inc.alarm===n?'selected':''}>${['1st','2nd','3rd','4th'][n-1]}</option>`).join('')}</select><button class="btn pri">Assign</button></form>
+    <p class="hint" style="margin:0">Type any company, from any district or mutual aid. Separate several with spaces.</p>
+    ${free.length?`<h3 style="font-size:13px">On scene, not assigned</h3><div class="chips">${free.map(id=>`<button class="u ${utype(id)}" data-act="taddq" data-u="${esc(id)}">${esc(id)}</button>`).join('')}</div>`:''}
+    <h3 style="font-size:13px">Your district and recent units</h3><div class="chips">${pool.filter(id=>!free.includes(id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.8" data-act="taddq" data-u="${esc(id)}">+ ${esc(id)}</button>`).join('')}</div>
+    <div class="row"><button class="btn pri" data-act="x">Done</button></div></div>`}
   if(o.k==='confirm')h=`<div class="dlg"><h2>${esc(o.title)}</h2><p>${esc(o.body)}</p><div class="row"><button class="btn" data-act="x">Cancel</button><button class="btn red" data-act="${o.act}">${esc(o.ok)}</button></div></div>`;
   if(o.k==='mayday'){const m=inc.mayday;const ric=inc.tiles.find(x=>/RIC/i.test(x.name));const ricU=ric?inc.units.filter(u=>u.at===ric.id).map(u=>u.id).join(', '):'';
     h=`<div class="dlg md"><h2><span>MAYDAY</span><b data-since="${m.start}">0:00</b></h2>
@@ -403,10 +409,12 @@ function report(inc){
   L.push('','LOG');inc.log.forEach(l=>L.push(`  ${hm(l.t)}  ${l.m}`));
   return L.join('\n');
 }
-function addUnits(txt,al){
+function addUnits(txt,al,tid){
   const inc=I(),ids=txt.toUpperCase().split(/[\s,;]+/).filter(Boolean);if(!ids.length)return;
   snap();const added=[];
   ids.forEach(id=>{const ex=inc.units.find(u=>u.id===id);if(ex){ex.rel=false;return}inc.units.push({id,alarm:al,rel:false,at:null});added.push(id)});
+  S.recent=[...new Set([...ids.filter(id=>!DISTRICT.units.includes(id)),...(S.recent||[])])].slice(0,24);
+  if(tid){const t=inc.tiles.find(x=>x.id===tid);ids.forEach(id=>{const u=inc.units.find(x=>x.id===id);if(u)u.at=tid});commit(`${ids.join(', ')} → ${t.name}`);return}
   commit(added.length?`${['1st','2nd','3rd','4th'][al-1]} alarm: ${added.join(', ')} added`:'');
 }
 function assign(uidv,tid){
@@ -431,6 +439,8 @@ document.addEventListener('click',e=>{
   if(a==='tile'){if(e.target.closest('input,button'))return;if(sel)assign(sel,d.t);return}
   switch(a){
    case'quick':addUnits(d.u,inc.alarm);break;
+   case'tileadd':ovOpen={k:'tadd',t:d.t};renderOv();setTimeout(()=>document.getElementById('taddin')?.focus());break;
+   case'taddq':addUnits(d.u,inc.alarm,ovOpen.t);break;
    case'unit':{e.stopPropagation();sel=sel===d.u?null:d.u;render();break}
    case'desel':sel=null;render();break;
    case'unassign':{const u=inc.units.find(x=>x.id===sel);snap();const tn=inc.tiles.find(x=>x.id===u.at)?.name;u.at=null;sel=null;commit(`${u.id} unassigned from ${tn}`);break}
@@ -469,6 +479,7 @@ document.addEventListener('click',e=>{
    case'x':ovOpen=null;renderOv();break;
   }
 });
+ov.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.act==='taddform'){const i=document.getElementById('taddin');if(i.value.trim())addUnits(i.value,+document.getElementById('taddal').value,ovOpen.t);setTimeout(()=>document.getElementById('taddin')?.focus())}});
 ov.addEventListener('change',e=>{const d=e.target.dataset,inc=I();if(d.md){inc.mayday.lunar[d.md]=e.target.value;logit(`MAYDAY ${d.md}: ${e.target.value}`,'mayday');DataSource.save(S);if(d.md==='unit')renderOv()}});
 /* drag and drop for mouse users */
 app.addEventListener('dragstart',e=>{const u=e.target.closest('[data-u]');if(u){drag=u.dataset.u;e.dataTransfer.setData('text/plain',drag)}});
