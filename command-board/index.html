@@ -54,6 +54,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .col{overflow:auto;min-height:0}
 .pan{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 .pan h2{margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pan h2.tog{cursor:pointer;-webkit-user-select:none;user-select:none;min-height:32px;margin:-4px -4px 4px;padding:4px;border-radius:6px}.pan h2.tog:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ck[hidden]{display:none}.pan h2.tog[aria-expanded=false]{margin-bottom:-4px}
 .pan h2 small{font-weight:500;color:var(--mute);font-size:12px}
 .add{display:flex;gap:6px;flex-wrap:wrap}
 .add input{flex:1 1 120px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px;text-transform:uppercase}
@@ -416,7 +417,7 @@ function sideCol(inc){
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
    <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<div role="button" tabindex="0" class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}"><span>${esc(c)}</span><small>${inc.crit[c]?'Done':'Open'}</small></div>`).join('')}</div></div>
    <div class="pan"><h2>Other resources <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
-   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
+   <div class="pan"><h2 class="tog" role="button" tabindex="0" data-act="togcons" aria-expanded="${!S.consClosed}"><span>${S.consClosed?'▸':'▾'} Considerations</span><small>${S.consClosed?t.cons.filter(c=>!RES.has(c.split('|')[0])&&inc.cons[c.split('|')[0]]).length+' marked · tap to open':'tap to mark · tap title to hide'}</small></h2><div class="ck" ${S.consClosed?'hidden':''}>${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
    <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
     <form class="add" data-act="note"><input id="notein" placeholder="Add a note" style="text-transform:none" aria-label="Note"><button class="btn pri">Log</button></form>
     <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
@@ -542,6 +543,7 @@ document.addEventListener('click',e=>{
    case'ack':snap();inc.ackMin=+d.v;commit(`${d.v} min elapsed time acknowledged`);break;
    case'bench':{snap();const k=d.k;if(inc.bench[k]){delete inc.bench[k];commit(`Benchmark cleared: ${k}`,'bench')}else{inc.bench[k]=now();commit(k,'bench')}break}
    case'crit':{snap();inc.crit[d.k]=inc.crit[d.k]?0:1;commit(inc.crit[d.k]?`${d.k}: addressed`:'');break}
+   case'togcons':S.consClosed=!S.consClosed;DataSource.save(S);render();break;
    case'cons':{snap();const[n,...opts]=d.k.split('|'),c=inc.cons[n];const seq=opts.length?opts:['Requested','On scene'];const i=c?seq.indexOf(c.v)+1:0;if(i>=seq.length)delete inc.cons[n];else inc.cons[n]={v:seq[i],t:now()};commit(inc.cons[n]?`${n}: ${inc.cons[n].v}`:`${n}: cleared`);break}
    case'pt':{snap();inc.pts[d.c]=Math.max(0,inc.pts[d.c]+ +d.v);commit();break}
    case'undo':{const p=undo.pop();if(p){S.incidents[S.active]=JSON.parse(p);DataSource.save(S);render()}break}
