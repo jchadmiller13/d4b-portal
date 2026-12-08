@@ -203,6 +203,8 @@ const picker=(inc,act,skip)=>`<div class="seg dseg" role="group" aria-label="Dis
 
 /* ---------- INCIDENT TEMPLATES ---------- */
 const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light unit','Red Cross'];
+/* items shown in the Other resources box; everything else in cons shows under Considerations */
+const RES=new Set(['TPD','ONG','PSO','EMSA','EMSA supervisor','Investigator','Rehab','Air & light unit','Red Cross','C640 Needs','Hazmat','Hazmat team','Code enforcement','Building engineer','DEQ notified','Public works / storm drains','Responsible party','Railroad / pipeline operator','ODOT / highway','Wreckers','Air medical','Fluid cleanup','Lighting','Medical examiner','More ambulances','Chaplain','Buses for minors','Hospitals notified']);
 const T={
  structure:{label:'Structure fire',sub:'Residential or commercial',diagram:'building',
   alarms:'Structure fire assignment: 4 engines, 1 ladder, 1 District Chief',
@@ -410,7 +412,8 @@ function sideCol(inc){
   return`<div class="col side">
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
    <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<div role="button" tabindex="0" class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}"><span>${esc(c)}</span><small>${inc.crit[c]?'Done':'Open'}</small></div>`).join('')}</div></div>
-   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
+   <div class="pan"><h2>Other resources <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
+   <div class="pan"><h2>Considerations <small>tap to mark</small></h2><div class="ck">${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
    <div class="pan"><h2>Log <small>${inc.log.length} entries</small></h2>
     <form class="add" data-act="note"><input id="notein" placeholder="Add a note" style="text-transform:none" aria-label="Note"><button class="btn pri">Log</button></form>
     <ul class="log" style="margin-top:8px">${inc.log.slice().reverse().map(l=>`<li><time>${hm(l.t)}</time><span class="k-${l.k}">${esc(l.m)}</span></li>`).join('')}</ul></div>
