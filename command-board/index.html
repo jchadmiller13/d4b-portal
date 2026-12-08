@@ -27,6 +27,7 @@ h1,h2,h3{margin:0;font-stretch:condensed;letter-spacing:-.01em}
 h2{font-size:15px;font-weight:700}
 .app{display:grid;grid-template-rows:auto auto 1fr;height:100%}
 header{background:light-dark(#16191c,#000);color:#eef1f3;padding:8px max(12px,env(safe-area-inset-left)) 8px max(12px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+header select{background:#262b30;border:1px solid #3c444c;border-radius:6px;padding:8px 10px;font-size:16px;color:#fff;min-height:42px;width:7em}
 header input{background:#262b30;border:1px solid #3c444c;border-radius:6px;padding:8px 10px;font-size:16px;color:#fff}
 header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap:2px}
 .typ{font-weight:800;font-size:13px;background:var(--red);color:#fff;border-radius:4px;padding:4px 8px;white-space:nowrap}
@@ -268,7 +269,7 @@ function header(inc){
    <span class="typ">${esc(t.label)}</span>
    <label class="addr">Address<input id="f-address" data-f="address" value="${esc(inc.address)}" placeholder="Incident address"></label>
    <label class="sm">Inc #<input id="f-incNo" data-f="incNo" value="${esc(inc.incNo)}"></label>
-   <label class="sm">Tac channel<input id="f-tac" data-f="tac" value="${esc(inc.tac)}"></label>
+   <label class="sm">Tac channel<select id="f-tac" data-f="tac">${['','Tac 1','Tac 2','Tac 3','Tac 4',...(inc.tac&&!/^Tac [1-4]$/.test(inc.tac)?[inc.tac]:[])].map(v=>`<option value="${esc(v)}" ${inc.tac===v?'selected':''}>${v?esc(v):'Pick'}</option>`).join('')}</select></label>
    ${inc.type==='structure'||inc.type==='highrise'?`<div class="seg" role="group" aria-label="Strategic mode"><button class="${inc.mode==='Offensive'?'on':''}" data-act="mode" data-v="Offensive">Offensive</button><button class="def ${inc.mode==='Defensive'?'on':''}" data-act="mode" data-v="Defensive">Defensive</button></div>`:''}
    <div class="seg" role="group" aria-label="Alarm">${[1,2,3,4].map(n=>`<button class="${inc.alarm===n?'on':''}" data-act="alarm" data-v="${n}">${['1st','2nd','3rd','4th'][n-1]}</button>`).join('')}</div>
    <div class="clock"><div>On scene<b data-since="${inc.created}">0:00</b></div><div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div></div>
@@ -439,7 +440,7 @@ app.addEventListener('submit',e=>{e.preventDefault();const a=e.target.dataset.ac
   if(a==='tx'){const u=document.getElementById('txu').value.trim().toUpperCase(),h=document.getElementById('txh').value.trim(),c=document.getElementById('txc').value;if(!u)return;snap();inc.tx.push({t:now(),u,h,c});commit(`${u} transporting ${({r:'red',y:'yellow',g:'green'})[c]} patient to ${h||'hospital'}`)}
 });
 app.addEventListener('change',e=>{const d=e.target.dataset,inc=I();
-  if(d.f){inc[d.f]=e.target.value;commit()}
+  if(d.f){inc[d.f]=e.target.value;commit(d.f==='tac'&&e.target.value?'Moved to '+e.target.value:'')}
   if(d.loc){const t=inc.tiles.find(x=>x.id===d.loc);t.loc=e.target.value;commit(`${t.name}: ${t.loc}`)}
   if(d.x){inc.f[d.x]=e.target.value;commit()}
 });
