@@ -92,9 +92,10 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .ckb small{font-size:12px;font-weight:500;color:var(--mute)}
 .ckb.on{background:color-mix(in srgb,var(--ok) 18%,var(--tile));border-color:var(--ok)}
 .ckb.on small{color:var(--ok);font-weight:700}
-.dg{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);grid-template-rows:auto 120px auto;gap:6px;align-items:center}
-.dg input,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
-.dg svg{width:120px;height:120px;grid-column:2;grid-row:2}
+.dg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:end}
+.dg input,.dg select,.fl input,.fl select{width:100%;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px}
+.dg svg{width:110px;height:110px;grid-column:1/-1;justify-self:center}
+.dg select{font-size:15px;padding:7px 4px}
 .dg .s{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
 .fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
 .fl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
@@ -138,7 +139,7 @@ table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 @keyframes fl{50%{background:#000}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
 @media (max-width:1180px){.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
-@media (max-width:700px){header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dg{grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr);grid-template-rows:auto 90px auto}.dg svg{width:90px;height:90px}}
+@media (max-width:700px){header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}.ck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media print{header .hb,.bar,.add,.selbar,.newt,.ib,.par button{display:none}.main{display:block;overflow:visible}.app{display:block}}
 </style>
 </head>
@@ -323,13 +324,11 @@ function boardCol(inc){
 }
 function diagram(inc){
   const t=T[inc.type],f=inc.f;
+  const EXPO=['None','House','RV','Vehicle','Detached Garage','Power Line','Building'];
+  const xsel=(k,l)=>`<label class="s">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${[...EXPO,...(f[k]&&!EXPO.includes(f[k])?[f[k]]:[])].map(o=>`<option ${f[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
   const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
-  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures</h2><div class="dg">
-    <span></span>${inp('expC','C side','Exposure')}<span></span>
-    ${inp('expB','B side','Exposure')}
-    <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
-    ${inp('expD','D side','Exposure')}
-    <span></span>${inp('expA','A side (address)','Street')}<span></span>
+  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures</h2><div class="dg"><svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
+    ${xsel('expA','A side (address)')}${xsel('expB','B side')}${xsel('expC','C side')}${xsel('expD','D side')}
    </div><div class="fl">${inp('occ','Occupancy','e.g. 2-story SFR')}${inp('cond','Conditions','e.g. fire 2nd floor B/C')}</div></div>`;
   if(t.diagram==='tower'){
     const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
@@ -459,7 +458,7 @@ app.addEventListener('submit',e=>{e.preventDefault();const a=e.target.dataset.ac
 app.addEventListener('change',e=>{const d=e.target.dataset,inc=I();
   if(d.f){inc[d.f]=e.target.value;commit(d.f==='tac'&&e.target.value?'Moved to '+e.target.value:'')}
   if(d.loc){const t=inc.tiles.find(x=>x.id===d.loc);t.loc=e.target.value;commit(`${t.name}: ${t.loc}`)}
-  if(d.x){inc.f[d.x]=e.target.value;commit()}
+  if(d.x){inc.f[d.x]=e.target.value;commit(/^exp[A-D]$/.test(d.x)&&e.target.value?`Exposure ${d.x.slice(3)}: ${e.target.value}`:'')}
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
