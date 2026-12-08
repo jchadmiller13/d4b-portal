@@ -202,9 +202,9 @@ const picker=(inc,act,skip)=>`<div class="seg dseg" role="group" aria-label="Dis
  <div class="chips" style="margin-top:6px">${(pickD==='Recent'?(S.recent||[]):DISTRICTS[pickD]||[]).filter(id=>!skip(id)).map(id=>`<button class="u ${utype(id)}" style="opacity:.8;min-height:36px;font-size:14px" data-act="${act}" data-u="${id}">+ ${id}</button>`).join('')||'<span class="hint">All of these are already on the incident.</span>'}</div>`;
 
 /* ---------- INCIDENT TEMPLATES ---------- */
-const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','Air & light unit','Red Cross'];
+const STD_CONS=['TPD','ONG','PSO','EMSA','Investigator','Rehab','A&L Unit','Red Cross'];
 /* items shown in the Other resources box; everything else in cons shows under Considerations */
-const RES=new Set(['TPD','ONG','PSO','EMSA','EMSA supervisor','Investigator','Rehab','Air & light unit','Red Cross','C640 Needs','Hazmat','Hazmat team','Code enforcement','Building engineer','DEQ notified','Public works / storm drains','Responsible party','Railroad / pipeline operator','ODOT / highway','Wreckers','Air medical','Fluid cleanup','Lighting','Medical examiner','More ambulances','Chaplain','Buses for minors','Hospitals notified']);
+const RES=new Set(['TPD','ONG','PSO','EMSA','EMSA supervisor','Investigator','Rehab','A&L Unit','Red Cross','Hazmat','Hazmat team','Code enforcement','Building engineer','DEQ notified','Public works / storm drains','Responsible party','Railroad / pipeline operator','ODOT / highway','Wreckers','Air medical','Fluid cleanup','Lighting','Medical examiner','More ambulances','Chaplain','Buses for minors','Hospitals notified']);
 const T={
  structure:{label:'Structure fire',sub:'Residential or commercial',diagram:'building',
   alarms:'Structure fire assignment: 4 engines, 1 ladder, 1 District Chief',
@@ -276,6 +276,8 @@ let S=DataSource.load();
 if(!S||!S.incidents)S={incidents:{},active:null};
 /* drop the old example incident, and always start on the home screen */
 for(const v of Object.values(S.incidents))if(v.f&&v.f.cond&&!v.cs){v.cs={[v.f.cond]:v.created};delete v.f.cond}
+/* Air & light unit was renamed A&L Unit */
+for(const v of Object.values(S.incidents))if(v.cons&&v.cons['Air & light unit']){v.cons['A&L Unit']=v.cons['Air & light unit'];delete v.cons['Air & light unit']}
 /* the Assistant chief needs box was renamed C640 Needs */
 for(const v of Object.values(S.incidents))if(v.cons&&v.cons['Assistant chief needs']){v.cons['C640 Needs']=v.cons['Assistant chief needs'];delete v.cons['Assistant chief needs']}
 /* open structure fires made before Secondary search existed get the box once */
