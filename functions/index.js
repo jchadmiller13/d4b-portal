@@ -10,13 +10,14 @@
    shortCheck     6 PM Central the evening before each B shift → Admins, if any company is short
    (same two triggers) leave approved or turned back, or a move in or out, for the next B shift →
                   that company's Captain (or its highest rank; plus the acting officer if they're off)
+   messageAlerts  messages/{id} created by an Admin → every recipient: sender's name and the subject only
 
    A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
    rosterName is that member's Roster name (for someone who signs in with a different email).
 
    Each alert is sent at most once: push/_log/events/{kind}_{key} is created before sending, and a
    second delivery of the same event finds it and stops. Clients can't read or write push/_log. */
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onDocumentWritten, onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
 const admin = require("firebase-admin");
@@ -289,5 +290,17 @@ exports.shortCheck = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retryCou
   logger.info("short-check", { date: target, companies: Object.keys(now).length, ...r });
 });
 
+/* ---------- messages from Admins ----------
+   The alert shows only who sent it and the subject; the message itself is read in the portal. */
+const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const messageText = m => `${clip(m.fromName || "District 4-B", 40)}: ${clip(m.subject || "New message", 100)}`;
+exports.messageAlerts = onDocumentCreated("messages/{id}", async event => {
+  const m = event.data && event.data.data();
+  if (!m || !Array.isArray(m.recipients) || !m.recipients.length) return;
+  if (!(await once(event.id, "message"))) return;
+  const r = await send(m.recipients, messageText(m), "#messages");
+  logger.info("message", { recipients: m.recipients.length, ...r });
+});
+
 /* helpers, exposed only to the local test harness */
-if (process.env.D4B_TEST) exports._t = { companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
+if (process.env.D4B_TEST) exports._t = { messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
