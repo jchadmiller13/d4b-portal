@@ -54,7 +54,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .col{overflow:auto;min-height:0}
 .pan{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 .pan h2{margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pan h2.tog{cursor:pointer;-webkit-user-select:none;user-select:none;min-height:32px;margin:-4px -4px 4px;padding:4px;border-radius:6px}.pan h2.tog:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ck[hidden],.cond[hidden]{display:none}.pan h2.tog[aria-expanded=false]{margin-bottom:-4px}
+.pan h2.tog{cursor:pointer;-webkit-user-select:none;user-select:none;min-height:32px;margin:-4px -4px 4px;padding:4px;border-radius:6px}.pan h2.tog:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ck[hidden],.cond[hidden]{display:none}.look{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.look .btn{min-height:40px;padding:0 6px;font-size:13px}.pan h2.tog[aria-expanded=false]{margin-bottom:-4px}
 .pan h2 small{font-weight:500;color:var(--mute);font-size:12px}
 .add{display:flex;gap:6px;flex-wrap:wrap}
 .add input{flex:1 1 120px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px;text-transform:uppercase}
@@ -382,7 +382,7 @@ function diagram(inc){
   const gsel=(k,l,G)=>{const v=f[k]||'',all=Object.values(G).flat();return`<label class="s" style="grid-column:1/-1">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${o.map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const occSel=()=>{const v=f.occ||'',all=Object.values(OCC).flat();return`<label class="s" style="grid-column:1/-1">Occupancy<select id="fx-occ" data-x="occ"><option value="">Pick</option>${Object.entries(OCC).map(([g,l])=>`<optgroup label="${g}">${l.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
-  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures <small>${esc(inc.mode)}</small></h2><div class="scene"><div class="dg">
+  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures <small>${esc(inc.mode)}</small></h2><div class="look"><button class="btn" data-act="look" data-v="map">Satellite map</button><button class="btn" data-act="look" data-v="assr">Assessor record</button></div><div class="scene"><div class="dg">
     ${xsel('expC','C side').replace('class="s"','class="s ca"')}
     ${xsel('expB','B side')}
     <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
@@ -554,6 +554,10 @@ document.addEventListener('click',e=>{
    case'crit':{snap();inc.crit[d.k]=inc.crit[d.k]?0:1;commit(inc.crit[d.k]?`${d.k}: addressed`:'');break}
    case'togres':S.resClosed=!S.resClosed;DataSource.save(S);render();break;
    case'togcond':S.condClosed=!S.condClosed;DataSource.save(S);render();break;
+   case'look':{const raw=(inc.address||'').trim();if(!raw){const f=document.getElementById('f-address');if(f){f.focus();f.placeholder='Type the address first'}break}
+     const street=raw.split(',')[0].replace(/\s+/g,' ').trim(),full=/,/.test(raw)?raw:raw+', Tulsa, OK';
+     const url=d.v==='map'?'https://maps.google.com/maps?t=k&z=19&q='+encodeURIComponent(full):'https://assessor.tulsacounty.org/Property/Search?terms='+encodeURIComponent(street);
+     window.open(url,'_blank','noopener');logit((d.v==='map'?'Opened map: ':'Opened assessor record: ')+raw,'sys');DataSource.save(S);render();break}
    case'togcons':S.consClosed=!S.consClosed;DataSource.save(S);render();break;
    case'cons':{snap();const[n,...opts]=d.k.split('|'),c=inc.cons[n];const seq=opts.length?opts:RES.has(n)?['Requested','On scene']:['Done'];const i=c?(seq.indexOf(c.v)<0?seq.length:seq.indexOf(c.v)+1):0;if(i>=seq.length)delete inc.cons[n];else inc.cons[n]={v:seq[i],t:now()};commit(inc.cons[n]?`${n}: ${inc.cons[n].v}`:`${n}: cleared`);break}
    case'pt':{snap();inc.pts[d.c]=Math.max(0,inc.pts[d.c]+ +d.v);commit();break}
