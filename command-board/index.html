@@ -368,7 +368,7 @@ function boardCol(inc){
 }
 function diagram(inc){
   const t=T[inc.type],f=inc.f;
-  const EXPO=['None','House','RV','Vehicle','Detached Garage','Power Line','Building'];
+  const EXPO=['None','House','RV','Vehicle','Detached Garage','Shed','Power Line','Building'];
   const xsel=(k,l)=>`<label class="s">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${[...EXPO,...(f[k]&&!EXPO.includes(f[k])?[f[k]]:[])].map(o=>`<option ${f[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
   const OCC={'Residential':['Single-family, 1 story','Single-family, 2 story','Single-family with basement','Split-level home','Duplex / townhome','Garden apartments','Mid-rise apartments','Mobile / manufactured home','Detached garage / outbuilding'],
    'Commercial':['Strip mall','Big box store','Restaurant','Office building','Gas station / convenience store','Auto repair shop','Warehouse / storage','Self-storage units','Industrial / manufacturing'],
