@@ -54,7 +54,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .col{overflow:auto;min-height:0}
 .pan{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 .pan h2{margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pan h2.tog{cursor:pointer;-webkit-user-select:none;user-select:none;min-height:32px;margin:-4px -4px 4px;padding:4px;border-radius:6px}.pan h2.tog:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ck[hidden]{display:none}.pan h2.tog[aria-expanded=false]{margin-bottom:-4px}
+.pan h2.tog{cursor:pointer;-webkit-user-select:none;user-select:none;min-height:32px;margin:-4px -4px 4px;padding:4px;border-radius:6px}.pan h2.tog:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.ck[hidden],.cond[hidden]{display:none}.pan h2.tog[aria-expanded=false]{margin-bottom:-4px}
 .pan h2 small{font-weight:500;color:var(--mute);font-size:12px}
 .add{display:flex;gap:6px;flex-wrap:wrap}
 .add input{flex:1 1 120px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--tile);font-size:16px;text-transform:uppercase}
@@ -77,7 +77,7 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .t.drop{background:color-mix(in srgb,var(--sel) 15%,var(--tile))}
 .t.cmd{border-top:5px solid var(--ink)}
 .th{display:flex;align-items:center;gap:6px}
-.th h3{font-size:16px;flex:1 1 0;min-width:0;overflow-wrap:break-word;hyphens:auto;line-height:1.2}
+.th h3{font-size:16px;flex:1 1 0;min-width:0;overflow-wrap:break-word;hyphens:manual;line-height:1.2}
 .ib{flex:none;background:none;border:1px solid var(--line);border-radius:6px;min-width:36px;min-height:36px;color:var(--mute);font-size:14px}
 .t input.loc{border:0;border-bottom:1px dashed var(--line);background:none;padding:2px 0;font-size:14px;color:var(--mute);width:100%}
 .par{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
@@ -102,13 +102,13 @@ header label{display:flex;flex-direction:column;font-size:12px;color:#aab3ba;gap
 .org-l{font-size:12px;font-weight:700;color:var(--mute);text-align:center;margin:0 0 4px}
 .org-row{display:grid;gap:10px;position:relative;border-top:2px solid var(--ink);padding-top:14px}
 .org-row.staff{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding-bottom:22px;margin-bottom:0}
-.org-row.tac{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.org-row.tac{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.org-sub .ib{min-width:30px;min-height:30px}.org-sub .th{gap:4px}.org-sub .th h3{font-size:15px}
 .org-c{position:relative;display:flex;flex-direction:column;gap:8px}
 .org-c::before{content:"";position:absolute;left:50%;top:-14px;height:14px;border-left:2px solid var(--ink)}
 .org-sub{position:relative;padding-left:14px}
 .org-sub::before{content:"";position:absolute;left:4px;top:-8px;bottom:50%;width:10px;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .t.staff .ib{min-width:30px;min-height:30px}.t.staff .th{gap:4px}.t.staff{min-height:96px;background:color-mix(in srgb,var(--ink) 5%,var(--tile))}
-.mid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;min-height:0}
+.mid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}
 .scene{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .dg .ca{grid-column:1/-1;justify-self:center;width:calc((100% - 80px)/2)}.dg .s{text-align:center;align-items:stretch}
 .dg{display:grid;grid-template-columns:minmax(0,116px) 64px minmax(0,116px);justify-content:center;gap:8px;align-items:center}
@@ -160,7 +160,8 @@ table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .flash{animation:fl 1s steps(2) infinite}
 @keyframes fl{50%{background:#000}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
-@media (max-width:1180px){.mid{min-height:auto}.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
+@media (max-width:1279px){.main{grid-template-columns:210px minmax(0,1fr) 300px}.side .dg{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr)}.side .dg svg{width:56px;height:56px}.side .dg .ca{width:calc((100% - 72px)/2)}}
+@media (max-width:999px){.mid{min-height:auto}.app{height:auto;min-height:100%}header{position:sticky;top:0;z-index:5}.main{grid-template-columns:220px minmax(0,1fr);overflow:visible}.col{overflow:visible;min-height:auto}.side{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}.side .pan{margin:0}}
 @media (max-width:700px){.mid{grid-template-columns:minmax(0,1fr)}header{position:static}.main{grid-template-columns:minmax(0,1fr)}.clock{margin-left:0}.clock b{font-size:22px}.board{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
 @media print{header .hb,.bar,.add,.selbar,.newt,.ib,.par button{display:none}.main{display:block;overflow:visible}.app{display:block}}
 </style>
@@ -363,7 +364,7 @@ function boardCol(inc){
     <div class="org-l">Tactical assignments</div>
     <div class="org-row tac">${tops.map(t=>`<div class="org-c">${tileHtml(inc,t)}${tac.filter(x=>subOf(x)===t).map(x=>`<div class="org-sub">${tileHtml(inc,x)}</div>`).join('')}</div>`).join('')}
      <div class="org-c"><button class="t newt" data-act="newtile">+ Add assignment</button></div></div>
-   </div></div><div class="col">${diagram(inc)}</div></div>`;
+   </div></div></div>`;
 }
 function diagram(inc){
   const t=T[inc.type],f=inc.f;
@@ -381,13 +382,14 @@ function diagram(inc){
   const gsel=(k,l,G)=>{const v=f[k]||'',all=Object.values(G).flat();return`<label class="s" style="grid-column:1/-1">${l}<select id="fx-${k}" data-x="${k}"><option value="">Pick</option>${Object.entries(G).map(([g,o])=>`<optgroup label="${g}">${o.map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const occSel=()=>{const v=f.occ||'',all=Object.values(OCC).flat();return`<label class="s" style="grid-column:1/-1">Occupancy<select id="fx-occ" data-x="occ"><option value="">Pick</option>${Object.entries(OCC).map(([g,l])=>`<optgroup label="${g}">${l.map(o=>`<option ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</optgroup>`).join('')}${v&&!all.includes(v)?`<option selected>${esc(v)}</option>`:''}</select></label>`};
   const inp=(k,l,ph='')=>`<label class="s">${l}<input id="fx-${k}" data-x="${k}" value="${esc(f[k]||'')}" placeholder="${ph}"></label>`;
-  if(t.diagram==='building')return`<div class="pan"><h2 style="font-size:18px">Sides and exposures <small>${esc(inc.mode)}</small></h2><div class="scene"><div class="dg">
+  if(t.diagram==='building')return`<div class="pan"><h2>Sides and exposures <small>${esc(inc.mode)}</small></h2><div class="scene"><div class="dg">
     ${xsel('expC','C side').replace('class="s"','class="s ca"')}
     ${xsel('expB','B side')}
     <svg viewBox="0 0 120 120" role="img" aria-label="Building sides A to D"><rect x="20" y="20" width="80" height="80" rx="3" fill="var(--tile)" stroke="var(--ink)" stroke-width="3"/><path d="M20 20 L60 50 L100 20" fill="none" stroke="var(--line)" stroke-width="2"/>${[['C',60,14],['B',10,64],['D',110,64],['A',60,116]].map(([l,x,y])=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">${l}</text>`).join('')}<text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(inc.mode)}</text></svg>
     ${xsel('expD','D side')}
     ${xsel('expA','A side').replace('class="s"','class="s ca"')}
-   </div><div class="fl" style="align-content:start;margin-top:0">${occSel()}<div class="s" style="grid-column:1/-1">Conditions <small>tap all that apply</small>${(()=>{const cs=inc.cs||{};return Object.entries(COND).map(([g,o])=>`<div class="cgrp"><span>${g}</span>${o.map(x=>`<button class="cb ${cs[x]?'on':''}" data-act="cond" data-k="${esc(x)}" aria-pressed="${!!cs[x]}">${esc(x)}${cs[x]?` <time>${hm(cs[x])}</time>`:''}</button>`).join('')}</div>`).join('')})()}</div></div></div></div>`;
+   </div><div class="fl" style="align-content:start;margin-top:0">${occSel()}</div></div></div>
+   <div class="pan"><h2 class="tog" role="button" tabindex="0" data-act="togcond" aria-expanded="${!S.condClosed}"><span>${S.condClosed?'▸':'▾'} Conditions</span><small>${S.condClosed?Object.keys(inc.cs||{}).length+' marked · tap to open':'tap all that apply · tap title to hide'}</small></h2><div class="cond" ${S.condClosed?'hidden':''}>${(()=>{const cs=inc.cs||{};return Object.entries(COND).map(([g,o])=>`<div class="cgrp"><span>${g}</span>${o.map(x=>`<button class="cb ${cs[x]?'on':''}" data-act="cond" data-k="${esc(x)}" aria-pressed="${!!cs[x]}">${esc(x)}${cs[x]?` <time>${hm(cs[x])}</time>`:''}</button>`).join('')}</div>`).join('')})()}</div></div>`;
   if(t.diagram==='tower'){
     const n=Math.max(1,Math.min(80,parseInt(f.stories)||12)),fire=parseInt(f.fire)||0,stg=fire>2?fire-2:0;
     const fh=Math.max(4,Math.min(16,220/n)),H=n*fh+30;
@@ -415,6 +417,7 @@ function sideCol(inc){
   const t=T[inc.type];
   return`<div class="col side">
    <div class="pan"><h2>Benchmarks <small>tap to stamp</small></h2><div class="bm">${t.bench.map(b=>`<button class="bmb ${inc.bench[b]?'on':''}" data-act="bench" data-k="${esc(b)}"><span>${esc(b)}</span><time>${inc.bench[b]?hm(inc.bench[b]):'--:--'}</time></button>`).join('')}</div></div>
+   ${diagram(inc)}
    <div class="pan"><h2>Critical considerations <small>${t.crit.filter(c=>inc.crit[c]).length}/${t.crit.length}</small></h2><div class="ck">${t.crit.map(c=>`<div role="button" tabindex="0" class="ckb ${inc.crit[c]?'on':''}" data-act="crit" data-k="${esc(c)}"><span>${esc(c)}</span><small>${inc.crit[c]?'Done':'Open'}</small></div>`).join('')}</div></div>
    <div class="pan"><h2 class="tog" role="button" tabindex="0" data-act="togres" aria-expanded="${!S.resClosed}"><span>${S.resClosed?'▸':'▾'} Other resources</span><small>${S.resClosed?t.cons.filter(c=>RES.has(c.split('|')[0])&&inc.cons[c.split('|')[0]]).length+' marked · tap to open':'tap to mark · tap title to hide'}</small></h2><div class="ck" ${S.resClosed?'hidden':''}>${t.cons.filter(c=>RES.has(c.split('|')[0])).map(c=>{const[n]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?(v.v==='Requested'?'on req':'on'):''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?esc(v.v)+' '+hm(v.t):'Not yet'}</small></div>`}).join('')}</div></div>
    <div class="pan"><h2 class="tog" role="button" tabindex="0" data-act="togcons" aria-expanded="${!S.consClosed}"><span>${S.consClosed?'▸':'▾'} Additional considerations</span><small>${S.consClosed?t.cons.filter(c=>!RES.has(c.split('|')[0])&&inc.cons[c.split('|')[0]]).length+' marked · tap to open':'tap when done · tap title to hide'}</small></h2><div class="ck" ${S.consClosed?'hidden':''}>${t.cons.filter(c=>!RES.has(c.split('|')[0])).map(c=>{const[n,...o]=c.split('|'),v=inc.cons[n];return`<div role="button" tabindex="0" class="ckb ${v?'on':''}" data-act="cons" data-k="${esc(c)}"><span>${esc(n)}</span><small>${v?(o.length?esc(v.v):'Done')+' '+hm(v.t):'Open'}</small></div>`}).join('')}</div></div>
@@ -550,6 +553,7 @@ document.addEventListener('click',e=>{
    case'bench':{snap();const k=d.k;if(inc.bench[k]){delete inc.bench[k];commit(`Benchmark cleared: ${k}`,'bench')}else{inc.bench[k]=now();commit(k,'bench')}break}
    case'crit':{snap();inc.crit[d.k]=inc.crit[d.k]?0:1;commit(inc.crit[d.k]?`${d.k}: addressed`:'');break}
    case'togres':S.resClosed=!S.resClosed;DataSource.save(S);render();break;
+   case'togcond':S.condClosed=!S.condClosed;DataSource.save(S);render();break;
    case'togcons':S.consClosed=!S.consClosed;DataSource.save(S);render();break;
    case'cons':{snap();const[n,...opts]=d.k.split('|'),c=inc.cons[n];const seq=opts.length?opts:RES.has(n)?['Requested','On scene']:['Done'];const i=c?(seq.indexOf(c.v)<0?seq.length:seq.indexOf(c.v)+1):0;if(i>=seq.length)delete inc.cons[n];else inc.cons[n]={v:seq[i],t:now()};commit(inc.cons[n]?`${n}: ${inc.cons[n].v}`:`${n}: cleared`);break}
    case'pt':{snap();inc.pts[d.c]=Math.max(0,inc.pts[d.c]+ +d.v);commit();break}
