@@ -291,6 +291,8 @@ let sel=null,undo=[],drag=null,ovOpen=null;
 const I=()=>S.incidents[S.active];
 function commit(msg,k){const inc=I();if(msg)inc.log.push({t:now(),k:k||'u',m:msg});DataSource.save(S);render()}
 function snap(){undo.push(JSON.stringify(I()));if(undo.length>30)undo.shift()}
+/* once the incident is under control the PAR countdown and reminders stop */
+const ctrlAt=inc=>inc&&inc.bench?(inc.bench['Fire under control']||inc.bench['Scene stable']||0):0;
 function logit(m,k){I().log.push({t:now(),k:k||'u',m})}
 window.claude?.hot?.snapshot?.(()=>S);
 
@@ -308,12 +310,12 @@ function header(inc){
    <label class="sm">Tac channel<select id="f-tac" data-f="tac">${['','Tac 1','Tac 2','Tac 3','Tac 4',...(inc.tac&&!/^Tac [1-4]$/.test(inc.tac)?[inc.tac]:[])].map(v=>`<option value="${esc(v)}" ${inc.tac===v?'selected':''}>${v?esc(v):'Pick'}</option>`).join('')}</select></label>
    ${inc.type==='structure'||inc.type==='highrise'?`<div class="seg" role="group" aria-label="Strategic mode"><button class="${inc.mode==='Offensive'?'on':''}" data-act="mode" data-v="Offensive">Offensive</button><button class="def ${inc.mode==='Defensive'?'on':''}" data-act="mode" data-v="Defensive">Defensive</button></div>`:''}
    <div class="seg" role="group" aria-label="Alarm">${[1,2,3,4].map(n=>`<button class="${inc.alarm===n?'on':''}" data-act="alarm" data-v="${n}">${['1st','2nd','3rd','4th'][n-1]}</button>`).join('')}</div>
-   <div class="clock"><div>On scene<b data-since="${inc.created}">0:00</b></div><div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div></div>
+   <div class="clock"><div>On scene<b data-since="${inc.created}">0:00</b></div>${ctrlAt(inc)?`<div id="parbox" class="ctrl">Under control<b>${hm(ctrlAt(inc))}</b></div>`:`<div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div>`}</div>
   </header>`;
 }
 function topbar(inc){
   const el=Math.floor((now()-inc.created)/600000)*10;
-  const alert=el>=10&&el>inc.ackMin;
+  const alert=!ctrlAt(inc)&&el>=10&&el>inc.ackMin;
   return`<div class="bar ${alert?'alert':''}">
    ${alert?`<span>${el} minutes on scene. Time for a PAR and progress report.</span><button class="btn" data-act="ack" data-v="${el}">Acknowledge</button>`:`<span>${esc(T[inc.type].alarms)}</span>`}
    <span class="sp"></span>
@@ -345,7 +347,7 @@ function unitsCol(inc){
 const lvlOf=t=>/^(I\/?C|IC)$/i.test(t.name)?'ic':/^(S\/O|PIO|EMS|Ops|Operations|Logistics|Plans|Liaison|Finance)\b/i.test(t.name)?'staff':'tac';
 function tileHtml(inc,t){
   const us=inc.units.filter(u=>u.at===t.id);
-  const late=t.par&&now()-t.par>20*60000;
+  const late=!ctrlAt(inc)&&t.par&&now()-t.par>20*60000;
   return`<div class="t ${lvlOf(t)} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
      <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink);font-size:20px">+</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
      <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
@@ -454,9 +456,9 @@ function render(){
 function tick(){
   const n=now();
   document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(n-+e.dataset.since));
-  const inc=I();if(!inc)return;const pb=document.getElementById('parbox');if(pb)pb.classList.toggle('due',n-inc.lastPar>20*60000);
+  const inc=I();if(!inc)return;const pb=document.getElementById('parbox');if(pb&&!ctrlAt(inc))pb.classList.toggle('due',n-inc.lastPar>20*60000);
   const el=Math.floor((n-inc.created)/600000)*10;
-  if(el>=10&&el>inc.ackMin&&!document.querySelector('.bar.alert'))render();
+  if(!ctrlAt(inc)&&el>=10&&el>inc.ackMin&&!document.querySelector('.bar.alert'))render();
 }
 setInterval(()=>tick(),1000);
 
