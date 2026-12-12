@@ -310,12 +310,13 @@ function header(inc){
    <label class="sm">Tac channel<select id="f-tac" data-f="tac">${['','Tac 1','Tac 2','Tac 3','Tac 4',...(inc.tac&&!/^Tac [1-4]$/.test(inc.tac)?[inc.tac]:[])].map(v=>`<option value="${esc(v)}" ${inc.tac===v?'selected':''}>${v?esc(v):'Pick'}</option>`).join('')}</select></label>
    ${inc.type==='structure'||inc.type==='highrise'?`<div class="seg" role="group" aria-label="Strategic mode"><button class="${inc.mode==='Offensive'?'on':''}" data-act="mode" data-v="Offensive">Offensive</button><button class="def ${inc.mode==='Defensive'?'on':''}" data-act="mode" data-v="Defensive">Defensive</button></div>`:''}
    <div class="seg" role="group" aria-label="Alarm">${[1,2,3,4].map(n=>`<button class="${inc.alarm===n?'on':''}" data-act="alarm" data-v="${n}">${['1st','2nd','3rd','4th'][n-1]}</button>`).join('')}</div>
-   <div class="clock"><div>On scene<b data-since="${inc.created}">0:00</b></div>${ctrlAt(inc)?`<div id="parbox" class="ctrl">Under control<b>${hm(ctrlAt(inc))}</b></div>`:`<div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div>`}</div>
+   <div class="clock">${inc.closed?`<div>On scene<b>${dur((inc.closedAt||inc.created)-inc.created)}</b></div><div id="parbox" class="ctrl">Closed<b>${inc.closedAt?hm(inc.closedAt):'--:--'}</b></div>`:`<div>On scene<b data-since="${inc.created}">0:00</b></div>${ctrlAt(inc)?`<div id="parbox" class="ctrl">Under control<b>${hm(ctrlAt(inc))}</b></div>`:`<div class="${now()-inc.lastPar>20*60000?'due':''}" id="parbox">Since PAR<b data-since="${inc.lastPar}">0:00</b></div>`}`}</div>
   </header>`;
 }
 function topbar(inc){
   const el=Math.floor((now()-inc.created)/600000)*10;
-  const alert=!ctrlAt(inc)&&el>=10&&el>inc.ackMin;
+  const alert=!inc.closed&&!ctrlAt(inc)&&el>=10&&el>inc.ackMin;
+  if(inc.closed)return`<div class="bar"><span><b>Closed ${inc.closedAt?new Date(inc.closedAt).toLocaleDateString()+' '+hm(inc.closedAt):''}.</b> Timers are stopped.</span><span class="sp"></span><button class="btn pri" data-act="reopen">Reopen and resume timers</button><button class="btn" data-act="report">Report</button><button class="btn" data-act="backup">Backup</button><button class="btn" data-act="delinc" aria-label="Delete incident">Delete</button></div>`;
   return`<div class="bar ${alert?'alert':''}">
    ${alert?`<span>${el} minutes on scene. Time for a PAR and progress report.</span><button class="btn" data-act="ack" data-v="${el}">Acknowledge</button>`:`<span>${esc(T[inc.type].alarms)}</span>`}
    <span class="sp"></span>
@@ -456,7 +457,7 @@ function render(){
 function tick(){
   const n=now();
   document.querySelectorAll('[data-since]').forEach(e=>e.textContent=dur(n-+e.dataset.since));
-  const inc=I();if(!inc)return;const pb=document.getElementById('parbox');if(pb&&!ctrlAt(inc))pb.classList.toggle('due',n-inc.lastPar>20*60000);
+  const inc=I();if(!inc)return;const pb=document.getElementById('parbox');if(inc.closed)return;if(pb&&!ctrlAt(inc))pb.classList.toggle('due',n-inc.lastPar>20*60000);
   const el=Math.floor((n-inc.created)/600000)*10;
   if(!ctrlAt(inc)&&el>=10&&el>inc.ackMin&&!document.querySelector('.bar.alert'))render();
 }
@@ -469,7 +470,7 @@ function renderOv(){
   const o=ovOpen;let h='';
   if(o.k==='incs')h=`<div class="dlg"><h2>Incidents</h2><div class="inclist">${Object.values(S.incidents).sort((a,b)=>b.created-a.created).map(x=>`<button class="${x.id===S.active?'on':''}" data-act="switch" data-v="${x.id}"><span><b>${esc(x.address||'No address')}</b><br><small>${esc(T[x.type].label)} · ${esc(x.incNo||'no inc #')}</small></span><span>${hm(x.created)}${x.closed?' · closed':''}</span></button>`).join('')}</div>
     <h2 style="font-size:17px">Start a new incident</h2><div class="types">${Object.entries(T).map(([k,t])=>`<button data-act="newinc" data-v="${k}">${esc(t.label)}<small>${esc(t.sub)}</small></button>`).join('')}</div>
-    <div class="row"><button class="btn" data-act="closeinc">${inc.closed?'Reopen':'Close'} this incident</button><button class="btn red" data-act="delinc">Delete this incident</button><button class="btn pri" data-act="x">Done</button></div></div>`;
+    <div class="row"><button class="btn" data-act="${inc.closed?'reopen':'closeinc'}">${inc.closed?'Reopen':'Close'} this incident</button><button class="btn red" data-act="delinc">Delete this incident</button><button class="btn pri" data-act="x">Done</button></div></div>`;
   if(o.k==='tile'){const t=inc.tiles.find(x=>x.id===o.t);h=`<div class="dlg"><h2>${t?'Edit assignment':'New assignment'}</h2><label>Name<input id="tname" value="${esc(t?t.name:'')}" placeholder="e.g. Division 2, Roof, Exposure B"></label>
     <div class="types">${['Division 1','Division 2','Roof','Exposure B','Exposure D','Salvage','Overhaul','Rehab','Staging','Ventilation','Medical','Accountability'].map(n=>`<button data-act="tpreset" data-v="${n}" style="min-height:44px">${n}</button>`).join('')}</div>
     <div class="row">${t?'<button class="btn red" data-act="deltile">Remove box</button>':''}<button class="btn" data-act="x">Cancel</button><button class="btn pri" data-act="savetile">Save</button></div></div>`}
@@ -570,10 +571,11 @@ document.addEventListener('click',e=>{
    case'savetile':{const n=document.getElementById('tname').value.trim();if(!n)return;snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);if(t){t.name=n}else inc.tiles.push({id:uid(),name:n,loc:'',par:null});ovOpen=null;commit(t?'':`Assignment added: ${n}`);break}
    case'deltile':{snap();const t=inc.tiles.find(x=>x.id===ovOpen.t);inc.units.forEach(u=>{if(u.at===t.id)u.at=null});inc.tiles=inc.tiles.filter(x=>x!==t);ovOpen=null;commit(`Assignment removed: ${t.name}`);break}
    case'incs':S.active=null;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
-   case'switch':if(S.incidents[d.v].closed){S.incidents[d.v].closed=false;S.incidents[d.v].log.push({t:now(),k:'sys',m:'Incident reopened'})}S.active=d.v;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
+   case'switch':S.active=d.v;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();break;
    case'newinc':{const n=newIncident(d.v);S.incidents[n.id]=n;S.active=n.id;sel=null;undo=[];ovOpen=null;DataSource.save(S);render();setTimeout(()=>document.getElementById('f-address')?.focus());break}
    case'closeinc':ovOpen={k:'confirm',title:'Close this incident?',body:'It moves to Closed incidents on the home screen. You can reopen it from there.',ok:'Close incident',act:'doclose'};renderOv();break;
-   case'doclose':inc.closed=true;logit('Incident closed');S.active=null;ovOpen=null;undo=[];DataSource.save(S);render();break;
+   case'reopen':snap();inc.closed=false;delete inc.closedAt;commit('Incident reopened, timers resumed');break;
+   case'doclose':inc.closed=true;inc.closedAt=now();logit('Incident closed');S.active=null;ovOpen=null;undo=[];DataSource.save(S);render();break;
    case'delinc':ovOpen={k:'confirm',title:'Delete this incident?',body:'This removes '+(inc.address||'this incident')+' and its log from this device. Use Report first if you need a copy.',ok:'Delete',act:'dodel'};renderOv();break;
    case'dodel':{delete S.incidents[S.active];S.active=null;undo=[];ovOpen=null;DataSource.save(S);render();break}
    case'report':ovOpen={k:'text',title:'Incident report',hint:'Copy this into your report or email it to yourself.',v:report(inc),ro:1,fn:'incident-'+(inc.incNo||hm(inc.created).replace(':',''))+'.txt'};renderOv();break;
