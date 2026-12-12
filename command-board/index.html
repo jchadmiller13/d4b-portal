@@ -507,7 +507,7 @@ function renderOv(){
 /* Cloud sync: the board's own Firebase project (separate from the portal). Each person signs up with an email and
    password and their incidents are kept under users/{uid}/incidents. This device's copy stays the working copy; each
    incident syncs as a whole and the most recently changed version wins. Sync stays off until BOARD_FIREBASE is filled in. */
-const BOARD_FIREBASE=null;
+const BOARD_FIREBASE={apiKey:"AIzaSyBtRzLfw5CI2zqV-NqbtlBBvO07QnMvxHM",authDomain:"tfd-command-board-12a2a.firebaseapp.com",projectId:"tfd-command-board-12a2a",storageBucket:"tfd-command-board-12a2a.firebasestorage.app",messagingSenderId:"272257462798",appId:"1:272257462798:web:96e32803966ae1a1acc25f"};
 const Sync={state:'off',uid:null,email:'',err:'',sent:{},first:false,
   key(inc){return JSON.stringify(Object.assign({},inc,{_u:0}))},
   async init(){
