@@ -156,6 +156,7 @@ table.tx{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .md .ckb{background:#a51208;border-color:#ff7b72;color:#fff;font-size:15px}
 .md .ckb small{color:#ffd0cc}
 .md .ckb.on{background:#fff;color:#000}.md .ckb.on small{color:#0b7a3b}
+.md.tr{background:#7a3a00}.md.tr .ckb{background:#a34f08;border-color:#ffb36b}.md.tr .ckb small,.md.tr .fl label{color:#ffe0c2}.md.tr .ckb.on{background:#fff;color:#000}.md.tr .ckb.on small{color:#0b7a3b}.trapb{background:#d96a00;border-color:#d96a00;color:#fff;font-size:15px;padding:0 12px}
 .md .btn{background:#fff;color:#000;border:0}
 .flash{animation:fl 1s steps(2) infinite}
 @keyframes fl{50%{background:#000}}
@@ -245,6 +246,7 @@ const T={
   crit:['Scene safety','Size-up / count','Triage','Treatment','Transport','Staging','Communications','Safety'],
   fields:[['ccp','Casualty collection point'],['hosp','Hospitals open']]}
 };
+const TRAP_CK=['Rescue company assigned','Primary search started','Hose line protecting search','Ladder / VES considered','EMS notified / staged','Additional alarm / resources','Victim located','Victim removed','Patient to EMS'];
 const MAYDAY_CK=['MAYDAY x3 acknowledged','Firefighter rescue announced','Non-essential traffic cleared','RIC assigned','Assign 2 E / 1 L','Move to tac channel','Multiple RIC crews','PAR: ID and location','Mobile CAD roster','Additional alarm'];
 
 /* ---------- STATE ---------- */
@@ -303,7 +305,7 @@ function header(inc){
   const t=T[inc.type];
   return`<header>
    <button class="hb" data-act="incs" aria-label="Home: all incidents">☰ Home</button>
-   <button class="hb mayday ${inc.mayday&&!inc.mayday.end?'flash':''}" data-act="mayday">MAYDAY</button>
+   <button class="hb mayday ${inc.mayday&&!inc.mayday.end?'flash':''}" data-act="mayday">MAYDAY</button>${inc.trap&&!inc.trap.end?`<button class="hb trapb flash" data-act="trap">TRAPPED</button>`:''}
    <span class="typ">${esc(t.label)}</span>
    <label class="addr">Address<input id="f-address" data-f="address" value="${esc(inc.address)}" placeholder="Incident address"></label>
    <label class="sm">Inc #<input id="f-incNo" data-f="incNo" value="${esc(inc.incNo)}"></label>
@@ -489,6 +491,12 @@ function renderOv(){
     <p style="margin:0">RIC: <b>${esc(ricU||'none assigned')}</b> · Tac: <b>${esc(inc.tac||'not set')}</b></p>
     <div class="ck">${MAYDAY_CK.map(c=>`<div role="button" tabindex="0" class="ckb ${m.ck[c]?'on':''}" data-act="mdck" data-k="${esc(c)}"><span>${esc(c)}</span><small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></div>`).join('')}</div>
     <div class="row"><button class="btn" data-act="mdend">Mayday resolved</button><button class="btn" data-act="x">Back to board</button></div></div>`}
+  if(o.k==='trap'){const m=inc.trap;const sr=inc.tiles.filter(x=>/search|rescue/i.test(x.name)).map(x=>x.name+': '+(inc.units.filter(u=>u.at===x.id).map(u=>u.id).join(', ')||'none')).join(' · ');
+    h=`<div class="dlg md tr"><h2><span>OCCUPANT TRAPPED</span><b data-since="${m.start}">0:00</b></h2>
+    <div class="fl">${[['num','Number trapped'],['loc','Location (floor / room / side)'],['src','Reported by'],['crew','Search crew assigned'],['cond','Victim condition'],['notes','Notes']].map(([k,l])=>`<label>${l}<input id="tr-${k}" data-tr="${k}" value="${esc(m.info[k]||'')}"></label>`).join('')}</div>
+    <p style="margin:0">${esc(sr||'No search / rescue assignment on the board')} · Tac: <b>${esc(inc.tac||'not set')}</b></p>
+    <div class="ck">${TRAP_CK.map(c=>`<div role="button" tabindex="0" class="ckb ${m.ck[c]?'on':''}" data-act="trck" data-k="${esc(c)}"><span>${esc(c)}</span><small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></div>`).join('')}</div>
+    <div class="row"><button class="btn" data-act="trend">All occupants out</button><button class="btn" data-act="x">Back to board</button></div></div>`}
   ov.innerHTML=h?`<div class="ov" data-act="bg">${h}</div>`:'';
   tick();
 }
@@ -535,11 +543,11 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,inc=I(),d=el.dataset;
   if(el.tagName==='FORM'||el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='LABEL')return;
-  if(a==='bg'){if(e.target===el&&ovOpen?.k!=='mayday'){ovOpen=null;renderOv()}return}
+  if(a==='bg'){if(e.target===el&&ovOpen?.k!=='mayday'&&ovOpen?.k!=='trap'){ovOpen=null;renderOv()}return}
   if(a==='tile'){if(e.target.closest('input,button'))return;if(sel)assign(sel,d.t);return}
   switch(a){
    case'pickd':pickD=d.v;render();break;
-   case'cond':{snap();inc.cs=inc.cs||{};const k=d.k;if(inc.cs[k]){delete inc.cs[k];commit('Condition cleared: '+k,'u')}else{inc.cs[k]=now();commit('Conditions: '+k,'bench')}break}
+   case'cond':{snap();inc.cs=inc.cs||{};const k=d.k;if(inc.cs[k]){delete inc.cs[k];commit('Condition cleared: '+k,'u')}else{inc.cs[k]=now();if(/trapped/i.test(k)&&(!inc.trap||inc.trap.end)){inc.trap={start:now(),info:{},ck:{}};logit('Occupant trapped declared','mayday');ovOpen={k:'trap'}}commit('Conditions: '+k,'bench');if(ovOpen&&ovOpen.k==='trap')renderOv()}break}
    case'quick':addUnits(d.u,inc.alarm);break;
    case'tileadd':ovOpen={k:'tadd',t:d.t};renderOv();setTimeout(()=>document.getElementById('taddin')?.focus());break;
    case'taddq':addUnits(d.u,inc.alarm,ovOpen.t);break;
@@ -586,18 +594,21 @@ document.addEventListener('click',e=>{
    case'print':{ovOpen=null;renderOv();try{window.print()}catch(x){}break}
    case'mayday':{if(!inc.mayday||inc.mayday.end){snap();inc.mayday={start:now(),lunar:{},ck:{}};logit('MAYDAY declared','mayday');DataSource.save(S);render()}ovOpen={k:'mayday'};renderOv();break}
    case'mdck':{const m=inc.mayday;m.ck[d.k]=m.ck[d.k]?0:now();if(m.ck[d.k])logit('MAYDAY: '+d.k,'mayday');DataSource.save(S);render();break}
+   case'trap':{if(!inc.trap||inc.trap.end){snap();inc.trap={start:now(),info:{},ck:{}};logit('Occupant trapped declared','mayday');DataSource.save(S);render()}ovOpen={k:'trap'};renderOv();break}
+   case'trck':{const m=inc.trap;m.ck[d.k]=m.ck[d.k]?0:now();if(m.ck[d.k])logit('Trapped occupant: '+d.k,'mayday');DataSource.save(S);render();break}
+   case'trend':{inc.trap.end=now();ovOpen=null;commit('All occupants out ('+dur(inc.trap.end-inc.trap.start)+')','mayday');break}
    case'mdend':{inc.mayday.end=now();ovOpen=null;commit('MAYDAY resolved ('+dur(inc.mayday.end-inc.mayday.start)+')','mayday');break}
    case'x':ovOpen=null;renderOv();break;
   }
 });
 ov.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.act==='taddform'){const i=document.getElementById('taddin');if(i.value.trim())addUnits(i.value,+document.getElementById('taddal').value,ovOpen.t);setTimeout(()=>document.getElementById('taddin')?.focus())}});
-ov.addEventListener('change',e=>{const d=e.target.dataset,inc=I();if(d.md){inc.mayday.lunar[d.md]=e.target.value;logit(`MAYDAY ${d.md}: ${e.target.value}`,'mayday');DataSource.save(S);if(d.md==='unit')renderOv()}});
+ov.addEventListener('change',e=>{const d=e.target.dataset,inc=I();if(d.tr){inc.trap.info[d.tr]=e.target.value;logit(`Trapped occupant ${d.tr==='num'?'count':d.tr}: ${e.target.value}`,'mayday');DataSource.save(S);return}if(d.md){inc.mayday.lunar[d.md]=e.target.value;logit(`MAYDAY ${d.md}: ${e.target.value}`,'mayday');DataSource.save(S);if(d.md==='unit')renderOv()}});
 /* drag and drop for mouse users */
 app.addEventListener('dragstart',e=>{const u=e.target.closest('[data-u]');if(u){drag=u.dataset.u;e.dataTransfer.setData('text/plain',drag)}});
 app.addEventListener('dragover',e=>{const t=e.target.closest('.t[data-t]');if(t&&drag){e.preventDefault();t.classList.add('drop')}});
 app.addEventListener('dragleave',e=>{const t=e.target.closest('.t[data-t]');if(t)t.classList.remove('drop')});
 app.addEventListener('drop',e=>{const t=e.target.closest('.t[data-t]');if(t&&drag){e.preventDefault();assign(drag,t.dataset.t)}drag=null});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}if(e.key==='Escape'){if(ovOpen&&ovOpen.k!=='mayday'){ovOpen=null;renderOv()}else if(sel){sel=null;render()}}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}if(e.key==='Escape'){if(ovOpen&&ovOpen.k!=='mayday'&&ovOpen.k!=='trap'){ovOpen=null;renderOv()}else if(sel){sel=null;render()}}});
 
 /* offline install when hosted on its own https address */
 if(!framed&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}}
