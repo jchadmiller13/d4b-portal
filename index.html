@@ -60,9 +60,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bar .meta{color:var(--bar-muted);font-size:14px}
 .bar .meta b{color:var(--bar-ink);font-weight:600}
 .shiftchip{display:inline-block;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:700;padding:0 8px;border-radius:3px;margin-left:4px;letter-spacing:.04em}
-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+nav{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+/* tablets and computers: every tab shows; a narrow window wraps them onto a second row (phones keep the swipe row) */
+@media (min-width:641px){nav{flex-wrap:wrap;overflow-x:visible}}
 nav::-webkit-scrollbar{display:none}
-nav a{color:var(--bar-muted);text-decoration:none;font-family:var(--display);font-weight:600;font-size:16px;text-transform:uppercase;letter-spacing:.05em;padding:8px 12px 10px;white-space:nowrap;border-bottom:3px solid transparent}
+nav a{color:var(--bar-muted);text-decoration:none;font-family:var(--display);font-weight:600;font-size:16px;text-transform:uppercase;letter-spacing:.03em;padding:8px 8px 10px;white-space:nowrap;border-bottom:3px solid transparent}
 nav a:hover{color:var(--bar-ink)}
 nav a.on{color:var(--bar-ink);border-bottom-color:var(--brass)}
 .navct{display:inline-block;min-width:19px;margin-left:4px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-family:var(--body);font-size:12px;font-weight:600;line-height:19px;text-align:center;letter-spacing:0;vertical-align:2px}
