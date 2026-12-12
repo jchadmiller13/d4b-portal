@@ -182,7 +182,8 @@ const DataSource={
   name:'Manual entry (saved on this device)',
   ok:true,
   load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){this.ok=false;return null}},
-  save(st){try{localStorage.setItem(KEY,JSON.stringify(st));this.ok=true}catch(e){this.ok=false}},
+  save(st){this.saveLocal(st);if(typeof Sync!=='undefined')Sync.push(st)},
+  saveLocal(st){try{localStorage.setItem(KEY,JSON.stringify(st));this.ok=true}catch(e){this.ok=false}},
   /* CAD hook: return [{id:'E21',alarm:1}, ...] for an incident number, or null if no feed. */
   fetchUnits(incNo){return Promise.resolve(null)},
   /* CAD hook: call cb(units) whenever CAD changes the incident. Returns an unsubscribe function. */
@@ -434,8 +435,8 @@ function sideCol(inc){
 function home(){
   const all=Object.values(S.incidents).sort((a,b)=>b.created-a.created),open=all.filter(x=>!x.closed),closed=all.filter(x=>x.closed);
   const row=x=>`<button data-act="switch" data-v="${x.id}"><span><b>${esc(x.address||'No address')}</b><br><small>${esc(T[x.type].label)} · ${esc(x.incNo||'no inc #')}${x.tac?' · '+esc(x.tac):''}</small></span><span>${new Date(x.created).toLocaleDateString()} ${hm(x.created)}</span></button>`;
-  return`<header><span class="typ">Command board</span><b style="font-size:18px">${esc(DISTRICT.name)}</b><span style="margin-left:auto"></span><button class="hb" data-act="backup">Backup</button></header>
-  <div class="bar"><span>No incident open. Start one when you need it.</span></div>
+  return`<header><span class="typ">Command board</span><b style="font-size:18px">${esc(DISTRICT.name)}</b><span style="margin-left:auto"></span>${Sync.state==='off'?'':`<button class="hb" data-act="sync">${esc(Sync.label())}</button>`}<button class="hb" data-act="backup">Backup</button></header>
+  <div class="bar"><span>No incident open. Start one when you need it.</span>${Sync.state==='error'||Sync.state==='unavailable'?`<b style="margin-left:auto">${esc(Sync.err)}</b>`:''}</div>
   <div style="padding:16px;max-width:1000px;width:100%;margin:0 auto;display:grid;gap:14px;align-content:start">
    <div class="pan"><h2 style="font-size:20px">Start a new incident</h2><div class="types">${Object.entries(T).map(([k,t])=>`<button data-act="newinc" data-v="${k}">${esc(t.label)}<small>${esc(t.sub)}</small></button>`).join('')}</div></div>
    ${open.length?`<div class="pan"><h2 style="font-size:20px">Open incidents <small>${open.length}</small></h2><div class="inclist">${open.map(row).join('')}</div></div>`:''}
@@ -491,6 +492,9 @@ function renderOv(){
     <p style="margin:0">RIC: <b>${esc(ricU||'none assigned')}</b> · Tac: <b>${esc(inc.tac||'not set')}</b></p>
     <div class="ck">${MAYDAY_CK.map(c=>`<div role="button" tabindex="0" class="ckb ${m.ck[c]?'on':''}" data-act="mdck" data-k="${esc(c)}"><span>${esc(c)}</span><small>${m.ck[c]?'Done '+hm(m.ck[c]):'Open'}</small></div>`).join('')}</div>
     <div class="row"><button class="btn" data-act="mdend">Mayday resolved</button><button class="btn" data-act="x">Back to board</button></div></div>`}
+  if(o.k==='sync'){h=Sync.state==='live'||Sync.state==='connecting'?`<div class="dlg"><h2>Sync is on</h2><p>Signed in as <b>${esc(Sync.email)}</b> with your portal login. Incidents you open or change on any signed-in device show up on the others.</p><div class="row"><button class="btn" data-act="syncout">Sign out on this device</button><button class="btn pri" data-act="x">Done</button></div></div>`
+    :Sync.state==='signedout'?`<div class="dlg"><h2>Sync across your devices</h2><p>Sign in with your District 4-B portal email and password. If you're already signed into the portal on this device, you won't need this.</p><div class="fl" style="grid-template-columns:1fr"><label>Email<input id="sy-email" type="email" autocomplete="username"></label><label>Password<input id="sy-pw" type="password" autocomplete="current-password"></label></div><p id="symsg" style="color:var(--redd);margin:0"></p><div class="row"><button class="btn" data-act="x">Cancel</button><button class="btn pri" data-act="dosync">Sign in</button></div></div>`
+    :`<div class="dlg"><h2>Sync</h2><p>${esc(Sync.err||Sync.label())}</p><div class="row"><button class="btn pri" data-act="x">OK</button></div></div>`}
   if(o.k==='trap'){const m=inc.trap;const sr=inc.tiles.filter(x=>/search|rescue/i.test(x.name)).map(x=>x.name+': '+(inc.units.filter(u=>u.at===x.id).map(u=>u.id).join(', ')||'none')).join(' · ');
     h=`<div class="dlg md tr"><h2><span>OCCUPANT TRAPPED</span><b data-since="${m.start}">0:00</b></h2>
     <div class="fl">${[['num','Number trapped'],['loc','Location (floor / room / side)'],['src','Reported by'],['crew','Search crew assigned'],['cond','Victim condition'],['notes','Notes']].map(([k,l])=>`<label>${l}<input id="tr-${k}" data-tr="${k}" value="${esc(m.info[k]||'')}"></label>`).join('')}</div>
@@ -500,6 +504,56 @@ function renderOv(){
   ov.innerHTML=h?`<div class="ov" data-act="bg">${h}</div>`:'';
   tick();
 }
+/* Cloud sync: when the board runs from the portal's web address, incidents are kept in the portal's Firebase project
+   under commandBoard/{user}/incidents, separate from portal data. This device's copy stays the working copy; each
+   incident syncs as a whole and the most recently changed version wins. Sign-in is the portal login. */
+const Sync={state:'off',uid:null,email:'',err:'',sent:{},first:false,
+  key(inc){return JSON.stringify(Object.assign({},inc,{_u:0}))},
+  async init(){
+    if(framed||location.protocol!=='https:'||!/\/command-board\//.test(location.pathname))return;
+    this.state='loading';
+    try{
+      if(!window.FIREBASE_CONFIG)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='../config.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+      const b='https://www.gstatic.com/firebasejs/10.12.2/';
+      const[app,auth,fs]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+      this.A=auth;this.F=fs;const a=app.initializeApp(window.FIREBASE_CONFIG,'command-board');
+      this.auth=auth.getAuth(a);this.db=fs.getFirestore(a);
+      auth.onAuthStateChanged(this.auth,u=>this.user(u));
+    }catch(e){this.state='unavailable';this.err='Sync is not available right now (offline or blocked).';this.redraw()}
+  },
+  redraw(){if(!I())render();else if(ovOpen&&ovOpen.k==='sync')renderOv()},
+  user(u){
+    if(this.unsub){this.unsub();this.unsub=null}
+    this.sent={};this.first=false;
+    if(!u){this.uid=null;this.email='';this.state='signedout';this.redraw();return}
+    this.uid=u.uid;this.email=u.email||'';this.state='connecting';this.redraw();
+    const col=this.F.collection(this.db,'commandBoard',u.uid,'incidents');
+    this.unsub=this.F.onSnapshot(col,snap=>{
+      let ch=false;
+      snap.docChanges().forEach(c=>{const id=c.doc.id,d=c.doc.data();
+        if(d.deleted){if(S.incidents[id]&&(S.incidents[id]._u||0)<=(d.u||0)){delete S.incidents[id];if(S.active===id)S.active=null;ch=true}this.sent[id]='deleted';return}
+        const loc=S.incidents[id];
+        if(!loc||(d.u||0)>(loc._u||0)){try{const inc=JSON.parse(d.json);S.incidents[id]=inc;this.sent[id]=this.key(inc);ch=true}catch(e){}}
+        else if(loc&&(d.u||0)===(loc._u||0))this.sent[id]=this.key(loc);
+      });
+      const wasFirst=!this.first;this.first=true;this.state='live';this.err='';
+      if(ch){DataSource.saveLocal(S);render()}else if(wasFirst)this.redraw();
+      this.push(S);
+    },e=>{this.state='error';this.err='Sync stopped: '+(e.code==='permission-denied'?'the Firebase rule for the command board is missing.':(e.code||'error'));this.redraw()});
+  },
+  push(st){
+    if(this.state!=='live'||!this.uid)return;
+    const ref=id=>this.F.doc(this.db,'commandBoard',this.uid,'incidents',id);
+    for(const[id,inc]of Object.entries(st.incidents)){const k=this.key(inc);if(this.sent[id]===k)continue;
+      inc._u=Math.max(now(),(inc._u||0)+1);this.sent[id]=k;
+      this.F.setDoc(ref(id),{json:JSON.stringify(inc),u:inc._u,type:inc.type||'',address:inc.address||''}).catch(e=>{this.state='error';this.err='Sync could not save: '+(e.code||'error');this.redraw()});
+      try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+    for(const id of Object.keys(this.sent))if(!st.incidents[id]&&this.sent[id]!=='deleted'){this.sent[id]='deleted';this.F.setDoc(ref(id),{deleted:true,u:now()}).catch(()=>{})}
+  },
+  async signIn(email,pw){try{await this.A.signInWithEmailAndPassword(this.auth,email,pw);ovOpen=null;renderOv()}catch(e){const m=document.getElementById('symsg');if(m)m.textContent=e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'?'That email and password did not match your portal login.':'Sign-in failed: '+(e.code||'error')}},
+  signOut(){this.A.signOut(this.auth)},
+  label(){return{off:'',loading:'Sync: loading…',unavailable:'Sync: not available',signedout:'Sync: off (not signed in)',connecting:'Sync: connecting…',live:'Sync: on · '+this.email,error:'Sync: problem'}[this.state]||''}
+};
 const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 
 /* ---------- ACTIONS ---------- */
@@ -594,6 +648,9 @@ document.addEventListener('click',e=>{
    case'print':{ovOpen=null;renderOv();try{window.print()}catch(x){}break}
    case'mayday':{if(!inc.mayday||inc.mayday.end){snap();inc.mayday={start:now(),lunar:{},ck:{}};logit('MAYDAY declared','mayday');DataSource.save(S);render()}ovOpen={k:'mayday'};renderOv();break}
    case'mdck':{const m=inc.mayday;m.ck[d.k]=m.ck[d.k]?0:now();if(m.ck[d.k])logit('MAYDAY: '+d.k,'mayday');DataSource.save(S);render();break}
+   case'sync':ovOpen={k:'sync'};renderOv();break;
+   case'dosync':Sync.signIn(document.getElementById('sy-email').value.trim(),document.getElementById('sy-pw').value);break;
+   case'syncout':Sync.signOut();ovOpen=null;renderOv();break;
    case'trap':{if(!inc.trap||inc.trap.end){snap();inc.trap={start:now(),info:{},ck:{}};logit('Occupant trapped declared','mayday');DataSource.save(S);render()}ovOpen={k:'trap'};renderOv();break}
    case'trck':{const m=inc.trap;m.ck[d.k]=m.ck[d.k]?0:now();if(m.ck[d.k])logit('Trapped occupant: '+d.k,'mayday');DataSource.save(S);render();break}
    case'trend':{inc.trap.end=now();ovOpen=null;commit('All occupants out ('+dur(inc.trap.end-inc.trap.start)+')','mayday');break}
@@ -611,6 +668,7 @@ app.addEventListener('drop',e=>{const t=e.target.closest('.t[data-t]');if(t&&dra
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}if(e.key==='Escape'){if(ovOpen&&ovOpen.k!=='mayday'&&ovOpen.k!=='trap'){ovOpen=null;renderOv()}else if(sel){sel=null;render()}}});
 
 /* offline install when hosted on its own https address */
+Sync.init();
 if(!framed&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(e){}}
 render();
 }
