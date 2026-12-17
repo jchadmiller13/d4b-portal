@@ -143,7 +143,7 @@ exports.leaveReminder = onSchedule({ schedule: "0 18 * * *", timeZone: TZ, retry
   let n = 0;
   for (const d of starting.docs) {
     const v = d.data();
-    if (v.status !== "Approved" || v.type === "Sick" || onLeaveToday.has(v.name)) continue;
+    if (v.status !== "Approved" || v.type === "Sick" || v.type === "Injury" || onLeaveToday.has(v.name)) continue;
     if (!(await once(`remind-${tomorrow}-${d.id}`, "leave-remind"))) continue;
     const r = await send(await emailsForName(v.name), `Reminder: your ${leaveWhat(v)} starts tomorrow.`, "#vacation");
     n += r.sent;
