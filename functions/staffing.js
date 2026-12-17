@@ -99,7 +99,7 @@ function leaveOrder(d){
   }
   return { off, used, slot, extra, flex, other, alt, req: state.vacations.filter(v => v.status === "Requested" && cover(v)) };
 }
-const NON_SLOT = ["Sick","Duty exchange","Admin Duty","Authorized Leave"];
+const NON_SLOT = ["Sick","Injury","Duty exchange","Admin Duty","Authorized Leave"];
 /* leave type for display, with Day or Night added to a part-shift vacation */
 const leaveLabel = v => { const t = v.type || "Vacation"; return t === "Vacation" && (v.portion === "Day" || v.portion === "Night") ? `${t} (${v.portion})` : t; };
 const unitOf = co => (state.personnel.find(p => p.station === co) || {}).unit || "";
