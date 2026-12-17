@@ -32,6 +32,29 @@ function kellyGroup(d){
   const g = +k.groups, idx = diff / n;
   return ((((+k.start||1) - 1 + idx) % g) + g) % g + 1;
 }
+/* City Shift Group cycle: groups 1 to N (14) in order, one per shift of the tracked platoon. A cycle runs from group 1 to group N.
+   kellyIndex counts groups from the start of cycle 0 (null on days the platoon doesn't work) */
+function kellyIndex(d){
+  const k = S().kelly; if (!k || !isDate(k.anchor) || !isDate(d) || !(+k.groups)) return null;
+  const n = shifts().length, diff = dnum(d) - dnum(k.anchor);
+  if (((diff % n) + n) % n) return null;
+  return (+k.start||1) - 1 + diff / n;
+}
+const kellyCycle = d => { const i = kellyIndex(d); return i === null ? null : Math.floor(i / +S().kelly.groups); };
+/* the day group g is off in cycle c */
+const groupDayIn = (c, g) => { const k = S().kelly, n = shifts().length; return addDays(k.anchor, (c * +k.groups + (+g - 1) - ((+k.start||1) - 1)) * n); };
+/* City Shift Group flex: the member works their own group day (flexFrom) and is off on another day of the same cycle (start = end = flexTo) */
+const FLEX = "City Shift Group flex";
+const CS_MAX = 4;   /* most members off for City Shift on any one day */
+const isFlexLeave = v => v.type === FLEX;
+const flexAway = d => state.vacations.filter(v => isFlexLeave(v) && v.status === "Approved" && v.flexFrom === d);
+/* who is off for City Shift on day d: the group that's off (on that day's platoon) minus anyone who flexed away, plus approved flex-ins */
+function csOff(d){
+  const sh = shiftOn(d), kg = kellyGroup(d), away = new Set(flexAway(d).map(v => v.name));
+  const group = kg ? state.personnel.filter(p => p.shift === sh && String(p.csGroup) === String(kg) && !away.has(p.name)).map(p => p.name) : [];
+  const flexIn = [...new Set(state.vacations.filter(v => isFlexLeave(v) && v.status === "Approved" && v.start <= d && (v.end || v.start) >= d).map(v => v.name))].filter(n => !group.includes(n));
+  return { kg, group, flexIn, away: [...away], count: group.length + flexIn.length };
+}
 /* the next day the district works (today if it's on duty) */
 function homeDate(){
   const h = S().homeShift, t = today(); if (!h) return t;
@@ -47,7 +70,8 @@ const KINDS = { "Temporary move":0, "Overtime":1, "Detail in":1, "Trade in":1, "
 function staffFor(d){
   const sh = shiftOn(d);
   const off = new Map(), kg = kellyGroup(d);
-  if (kg) state.personnel.filter(p => p.shift === sh && String(p.csGroup) === String(kg)).forEach(p => off.set(p.name, { why:"City Shift Group off", src:"kelly" }));
+  const flexWork = new Set(flexAway(d).map(v => v.name));
+  if (kg) state.personnel.filter(p => p.shift === sh && String(p.csGroup) === String(kg) && !flexWork.has(p.name)).forEach(p => off.set(p.name, { why:"City Shift Group off", src:"kelly" }));
   const lo = leaveOrder(d), altOf = new Map();
   lo.alt.forEach((v,i) => altOf.set(v.name, i+1));
   lo.off.concat(lo.extra, lo.flex, lo.other).forEach(v => off.set(v.name, { why: leaveLabel(v), src:"vac", note: v.note || "" }));
@@ -57,7 +81,7 @@ function staffFor(d){
   const moves = new Map(ex.filter(x => x.kind === "Temporary move" && x.station).map(x => [x.name, x]));
   state.personnel.filter(p => p.shift === sh).forEach(p => {
     const o = off.get(p.name), mv = moves.get(p.name);
-    rows.push({ name:p.name, rank:p.rank, station: mv ? mv.station : p.station, unit: mv ? (mv.unit || unitOf(mv.station)) : p.unit, position:p.position, moved: mv ? p.station : null, mvId: mv && mv.id, note: (o && o.note) || "", status:o ? o.why : altOf.has(p.name) ? `Alternate ${altOf.get(p.name)}` : "On duty", on:!o, alt:altOf.has(p.name) && !o, exId:o && o.id });
+    rows.push({ name:p.name, rank:p.rank, station: mv ? mv.station : p.station, unit: mv ? (mv.unit || unitOf(mv.station)) : p.unit, position:p.position, moved: mv ? p.station : null, mvId: mv && mv.id, note: (o && o.note) || "", status:o ? o.why : altOf.has(p.name) ? `Alternate ${altOf.get(p.name)}` : flexWork.has(p.name) ? "Flex · working group day" : "On duty", on:!o, alt:altOf.has(p.name) && !o, exId:o && o.id });
   });
   ex.filter(x => KINDS[x.kind] > 0).forEach(x => {
     const p = person(x.name) || {};
@@ -82,7 +106,7 @@ function leaveOrder(d){
   const exempt = v => v.outsideSlots === "Yes" || (person(v.name) || {}).slotExempt === "Yes";
   /* approved City Shift Group flex: off the line-up, but not in a vacation slot */
   const isFlex = v => v.type === "City Shift Group flex";
-  /* Sick, Duty exchange, Admin Duty and Authorized Leave: off their company, listed under Other changes, never in a vacation slot */
+  /* Sick, Injury, Duty exchange, Admin Duty and Authorized Leave: off their company, listed under Other changes, never in a vacation slot */
   const isOther = v => NON_SLOT.includes(v.type);
   const flex = list.filter(isFlex), other = list.filter(isOther), rest = list.filter(v => !isFlex(v) && !isOther(v));
   const extra = rest.filter(exempt), slotted = rest.filter(v => !exempt(v));
