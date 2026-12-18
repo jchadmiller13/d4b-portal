@@ -2,8 +2,8 @@
    Sends phone alerts to devices members turned on in Setup → Phone alerts
    (saved at push/{email}/devices/{id}). Alert text stays short, with no personal details.
 
-   leaveAlerts    vacations/{id}: new request → Admins; Requested → Approved/Denied → the member
-   cancelAlerts   cancels/{id}:   new request → Admins; Requested → Approved/Denied → who asked and the member
+   leaveAlerts    vacations/{id}: new request → Admins; Requested → Approved/Denied → the member, and the other Admins
+   cancelAlerts   cancels/{id}:   new request → Admins; Requested → Approved/Denied → who asked and the member, and the other Admins
    leaveReminder  every day 6 PM Central → members whose approved leave starts tomorrow
    shortStaffing / shortLeave  staffing/{id} and vacations/{id} changes for the next B shift → Admins,
                   when a company drops below its minimum (or further below) for that shift
@@ -61,6 +61,14 @@ async function adminEmails() {
   return s.docs.map(d => d.id);
 }
 
+/* the other Admins, when one Admin decides a request: everyone with Admin access except the Admin who decided
+   (all of their sign-ins) and anyone who already got the member's own alert */
+async function otherAdmins(rec, already) {
+  const decider = new Set([String(rec.decidedBy || "").toLowerCase(), ...(await emailsForName(rec.decidedByName))].filter(Boolean));
+  const skip = new Set([...decider, ...(already || []).map(e => String(e || "").toLowerCase())]);
+  return (await adminEmails()).filter(e => !skip.has(e));
+}
+
 /* Members are linked by name in leave records. Their alerts go to the email on the Roster entry
    (only when exactly one member has that name) and to any sign-in marked with rosterName = that name. */
 async function emailsForName(name) {
@@ -111,8 +119,12 @@ exports.leaveAlerts = onDocumentWritten("vacations/{id}", async event => {
     logger.info("leave-new", r);
   } else if (decided(before, after)) {
     if (!(await once(event.id, "leave-decided"))) return;
-    const r = await send(await emailsForName(after.name), `Your ${leaveWhat(after)} was ${after.status.toLowerCase()}.`, "#vacation");
+    const member = await emailsForName(after.name);
+    const r = await send(member, `Your ${leaveWhat(after)} was ${after.status.toLowerCase()}.`, "#vacation");
     logger.info("leave-decided", r);
+    const others = await otherAdmins(after, member);
+    const r2 = await send(others, `${after.decidedByName || "An Admin"} ${after.status.toLowerCase()} ${after.name || "a member"}'s ${leaveWhat(after)}.`, "#vacation");
+    logger.info("leave-decided-admins", r2);
   }
 });
 
@@ -127,8 +139,12 @@ exports.cancelAlerts = onDocumentWritten("cancels/{id}", async event => {
   } else if (decided(before, after)) {
     if (!(await once(event.id, "cancel-decided"))) return;
     const verdict = after.status === "Approved" ? "approved. The leave is cancelled" : "denied";
-    const r = await send([after.by, ...(await emailsForName(after.name))], `Cancel request ${verdict}: ${after.name || ""} · ${what}.`, "#vacation");
+    const member = [after.by, ...(await emailsForName(after.name))];
+    const r = await send(member, `Cancel request ${verdict}: ${after.name || ""} · ${what}.`, "#vacation");
     logger.info("cancel-decided", r);
+    const others = await otherAdmins(after, member);
+    const r2 = await send(others, `${after.decidedByName || "An Admin"} ${after.status.toLowerCase()} ${after.name || "a member"}'s cancel request · ${what}.`, "#vacation");
+    logger.info("cancel-decided-admins", r2);
   }
 });
 
