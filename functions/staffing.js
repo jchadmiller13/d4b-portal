@@ -100,8 +100,12 @@ function leaveOrder(d){
   const sh = shiftOn(d), book = ((state.vacbook || {}).days || {})[d] || [];
   const cover = v => v.start <= d && (v.end || v.start) >= d && ((v.shift || (person(v.name)||{}).shift || sh) === sh);
   const rank = v => { const i = book.indexOf(v.name); return i >= 0 ? i : 1e4 + (+v.added || 0) / 1e13; };
+  /* an injured member (approved Injury leave, or Injury logged on Daily Staffing that day) comes off the vacation schedule:
+     their other leave that day is set aside, so they free their slot and the next alternate moves up */
+  const injured = new Set(state.vacations.filter(v => v.status === "Approved" && v.type === "Injury" && cover(v)).map(v => v.name));
+  state.staffing.forEach(x => { if (x.date === d && x.kind === "Injury") injured.add(x.name); });
   const seen = new Set(), list = [];
-  state.vacations.filter(v => v.status === "Approved" && cover(v)).sort((a,b) => rank(a) - rank(b)).forEach(v => { if (!seen.has(v.name)){ seen.add(v.name); list.push(v); } });
+  state.vacations.filter(v => v.status === "Approved" && cover(v) && (!injured.has(v.name) || v.type === "Injury")).sort((a,b) => rank(a) - rank(b)).forEach(v => { if (!seen.has(v.name)){ seen.add(v.name); list.push(v); } });
   /* outside the daily slots: the member is always exempt, or this leave was scheduled in another district */
   const exempt = v => v.outsideSlots === "Yes" || (person(v.name) || {}).slotExempt === "Yes";
   /* approved City Shift Group flex: off the line-up, but not in a vacation slot */
