@@ -67,6 +67,14 @@ const stepDays = () => S().homeShift ? shifts().length : 1;
 const OTHER = "Other member";
 const KINDS = { "Temporary move":0, "Overtime":1, "Detail in":1, "Trade in":1, "Sick":-1, "Injury":-1, "Detail out":-1, "Trade out":-1, "Other leave":-1 };
 
+/* Duty exchange: the member working in their place, read from the note ("Woodard", "Katarina Perez",
+   "Duty Exchange with Holsapple for 24 hrs", "Willcox d/x Wright"). "" when no name can be read. */
+function dxName(note){
+  const t = String(note || "").trim(); if (!t) return "";
+  const k = t.match(/(?:^|\s)(?:with|w\/|d\/x)\s+(.*)$/i);
+  if (k){ const n = k[1].match(/^([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+)?)/); if (n) return n[1]; }
+  return t.split(/\s+/).length <= 3 && !/\d/.test(t) ? t : "";
+}
 function staffFor(d){
   const sh = shiftOn(d);
   const off = new Map(), kg = kellyGroup(d);
@@ -86,6 +94,11 @@ function staffFor(d){
   ex.filter(x => KINDS[x.kind] > 0).forEach(x => {
     const p = person(x.name) || {};
     rows.push({ name: x.name === OTHER && x.note ? x.note : x.name, rank:p.rank||"", station:x.station||p.station, unit:x.unit||p.unit, position:x.position||p.position||"", status:x.kind, on:true, inbound:true, exId:x.id });
+  });
+  lo.other.filter(v => v.type === "Duty exchange").forEach(v => {
+    const who = dxName(v.note), m = rows.find(r => r.name === v.name); if (!who || !m) return;
+    const p = person(who) || {};
+    rows.push({ name:who, rank:p.rank||"", station:m.station, unit:m.unit, position:m.position||"", status:`Duty exchange for ${v.name}`, on:true, inbound:true, dx:true, dxFor:v.name, note:v.note||"" });
   });
   const st = S().stations.map(s => { const r = rows.filter(x => x.station === s.name); return { ...s, rows:r, on:r.filter(x=>x.on).length }; });
   const stray = rows.filter(r => !stationNames().includes(r.station));
