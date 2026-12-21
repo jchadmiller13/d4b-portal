@@ -158,18 +158,19 @@ details.co[open] summary{margin-bottom:10px}
 .mem.r1{background:#111;color:#fff;border-color:#444}
 /* My Info: assignment details in one row under the name */
 .meabout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 40px;margin-top:10px}
-.meabout div{display:flex;flex-direction:column;gap:4px}
+.meabout div{display:flex;flex-direction:column;gap:4px;padding:8px 14px;border:1px solid var(--line);border-radius:8px}
 .meabout .k{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .meabout b{font-size:22px;line-height:1.2}
 .mehead{font-size:34px}
 .mename{font-size:28px;margin:0}
 .mestrip{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 32px}
 .mestrip .mename{font-size:24px;white-space:nowrap}
-.mestrip .meabout{flex:1;margin-top:0;gap:10px 24px}
+.mestrip .meabout{flex:1;margin-top:0;gap:10px}
+.mestrip .meabout div{flex:1 1 auto}
 .mestrip .meabout b{font-size:18px;white-space:nowrap}
 .mestrip .meabout .k{font-size:12px}
 .mename .rk{font-size:22px;vertical-align:3px}
-@media (max-width:640px){.mestrip{display:block}.mestrip .meabout{margin-top:10px}.meabout{justify-content:flex-start;gap:12px 28px}.meabout b{font-size:18px}.mename{font-size:22px}.mename .rk{font-size:18px}}
+@media (max-width:640px){.mestrip{display:block}.mestrip .meabout{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.meabout div{padding:8px 10px}.meabout div.wide{grid-column:1/-1}.meabout b,.mestrip .meabout b{font-size:17px;white-space:normal}.mename{font-size:22px}.mename .rk{font-size:18px}}
 .mebal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 8px}
 .mebal div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
 .mebal .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
@@ -180,7 +181,8 @@ details.co[open] summary{margin-bottom:10px}
 .mebal div.split>.r{align-items:flex-end;text-align:right}
 .mebal .pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
 .mebal b i{font-style:normal;font-size:15px;font-weight:500;color:var(--muted)}
-@media (max-width:640px){.mebal{grid-template-columns:minmax(0,1fr)}.mebal b{font-size:22px}}
+@media (max-width:640px){.mebal{grid-template-columns:minmax(0,1fr)}.mebal b{font-size:18px;white-space:nowrap}.mebal b i{font-size:13px}.mebal .pair{flex-wrap:nowrap;gap:4px 12px}.mebal div.split{gap:8px}
+  .meli .li{flex-wrap:nowrap}.meli .li>div:first-child{flex:1;min-width:0}.meli .ph{align-items:flex-start}.meli .ph .tools{flex-wrap:nowrap;flex-shrink:0;gap:6px}.meli .ph .btn{padding:4px 8px}}
 /* rank word next to a name (My Info), in the rank's color */
 .rk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid transparent;background:var(--soft);color:var(--ink)}
 .rk.r3{background:#b3261e;color:#fff}
@@ -1108,7 +1110,7 @@ function physStat(p){
 
 /* My Info: one member's own page (Dashboard → My Info). Shows only what concerns them; Admins can pick any member
    to see the page as that member sees it. Leave balances come later, from the attendance cards. */
-let meView = "", meYear = 0;
+let meView = "", meYear = 0, meAllLeave = false;
 /* leave balances (balances/{personnel id}, copied from the attendance cards by the server; each member can read only their own) */
 const balCache = {};
 async function loadBal(id){
@@ -1129,7 +1131,7 @@ function vMe(){
   const rankWord = RANK_TITLE[p.rank] || p.rank || "";
   const about = [["Company", p.station || p.unit], ["EMS", p.licensure], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
     ["Hire date", isDate(p.hireDate) ? fmt(p.hireDate) + (yos ? ` (${yos} yrs)` : "") : ""]]
-    .filter(([, v]) => v).map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+    .filter(([, v]) => v).map(([k, v]) => `<div${k === "Hire date" ? ' class="wide"' : ""}><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
   /* leave: approved leave still to come (with any alternate days), pending requests, cancel requests */
   const mineV = state.vacations.filter(v => v.name === p.name);
   const altDays = v => { const out = []; if ((v.type || "Vacation") !== "Vacation") return out;
@@ -1138,10 +1140,20 @@ function vMe(){
     return out; };
   const leaveLine = v => v.type === FLEX && v.flexFrom ? `Works group day ${fmtShort(v.flexFrom)} · off ${fmtShort(v.flexTo || v.start)}` : esc(range(v.start, v.end)) + (v.note ? ` · ${esc(v.note)}` : "");
   const upcoming = mineV.filter(v => v.status === "Approved" && (v.end || v.start) >= t).sort((a, b) => a.start.localeCompare(b.start));
+  /* leave set aside by approved Sick or Injury leave (the same rule as leaveOrder): the member's shift days it covers */
+  const OUTS = ["Sick","Injury"], outs = mineV.filter(v => v.status === "Approved" && OUTS.includes(v.type));
+  const asideOf = v => { if (OUTS.includes(v.type) || !outs.length) return null; const days = [], hit = [];
+    for (let d = v.start > t ? v.start : t; d <= (v.end || v.start); d = addDays(d, 1)) { if (shiftOn(d) !== p.shift) continue; days.push(d);
+      const o = outs.find(x => x.start <= d && (x.end || x.start) >= d); if (o) hit.push([d, o.type]); }
+    return hit.length ? { all: hit.length === days.length, days: hit.map(h => h[0]), type: hit[0][1] } : null; };
+  const LEAVE_MAX = 5, leaveShown = meAllLeave ? upcoming : upcoming.slice(0, LEAVE_MAX);
   const pending = mineV.filter(v => v.status === "Requested").sort((a, b) => a.start.localeCompare(b.start));
   const cancels = state.cancels.filter(c => c.name === p.name && c.status === "Requested");
-  const leaveHtml = (upcoming.length ? `<div class="list">${upcoming.map(v => { const a = altDays(v);
-      return li(esc(leaveLabel(v)), leaveLine(v) + (a.length ? `<br>${a.map(esc).join(" · ")}` : ""), pill(a.length ? "Alternate" : "Approved", a.length ? "warn" : "ok")); }).join("")}</div>` : none("No approved leave coming up."))
+  const leaveHtml = (upcoming.length ? `<div class="list">${leaveShown.map(v => { const a = altDays(v), x = asideOf(v);
+      const note = x ? (x.all ? `Set aside: on ${x.type} leave` : `Set aside ${x.days.map(fmtShort).join(", ")}: on ${x.type} leave`) : "";
+      return li(esc(leaveLabel(v)), leaveLine(v) + (a.length ? `<br>${a.map(esc).join(" · ")}` : "") + (note ? `<br>${esc(note)}` : ""),
+        x && x.all ? pill("Set aside", "") : pill(a.length ? "Alternate" : "Approved", a.length ? "warn" : "ok")); }).join("")}</div>`
+      + (upcoming.length > LEAVE_MAX ? `<div style="margin-top:8px"><button class="btn sm" data-a="meall">${meAllLeave ? "Show fewer" : `Show all ${upcoming.length}`}</button></div>` : "") : none("No approved leave coming up."))
     + (pending.length ? `<div class="fhead">Waiting for approval</div><div class="list">${pending.map(v => li(esc(leaveLabel(v)), leaveLine(v), pill("Requested", "info"))).join("")}</div>` : "")
     + (cancels.length ? `<div class="fhead">Cancel requests</div><div class="list">${cancels.map(c => li(esc(c.type || "Leave"), esc(c.scope === "all" ? range(c.start, c.end) : fmtShort(c.date)), pill("Requested", "info"))).join("")}</div>` : "");
   /* every City Shift group day of the year (‹ › to change year; in December it opens on next year once this year's are done).
@@ -1181,7 +1193,7 @@ function vMe(){
   const balHtml = bal ? `<div class="mebal">
       <div class="split"><div><span class="k">Vacation - Balance</span><span class="pair"><b>${n2(bal.vacHours)} <i>hrs</i></b><b>${n2(bal.vacShifts)} <i>shifts</i></b></span></div>${bal.vacUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.vacUsedShifts)} <i>shifts</i></b></div>` : ""}</div>
       <div class="split"><div><span class="k">Sick leave - Balance</span><span class="pair"><b>${n2(bal.sickHours)} <i>hrs</i></b><b>${n2(bal.sickShifts)} <i>shifts</i></b></span></div>${bal.sickUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.sickUsedShifts)} <i>shifts</i></b></div>` : ""}</div>
-      <div><span class="k">Duty exchange</span><b>${n2(bal.deShifts)}</b><small>shifts used in ${esc(String(bal.year || ""))}</small></div>
+      <div><span class="k">Duty exchange - Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.deShifts)} <i>shifts</i></b></div>
     </div><div class="hint">From the ${esc(String(bal.year || ""))} attendance card · as of ${balWhen(bal)}. Questions about a balance: ask an Admin.</div>`
     : bal === null || bal === undefined ? none("Loading balances…") : none("Balances aren't available yet.");
   let unread = 0; try { if (p.name === mine && typeof unreadCount === "function") unread = unreadCount(); } catch (e) {}
@@ -1191,10 +1203,10 @@ function vMe(){
   <section class="panel"><h3>Leave balances</h3>${balHtml}</section>
   <div class="grid g2">
     <section class="panel"><h3>Requirements</h3><dl class="kv">${reqs}</dl>${sched}${t2}</section>
-    <section class="panel"><h3>Leave</h3>${leaveHtml}</section>
+    <section class="panel meli"><h3>Leave</h3>${leaveHtml}</section>
   </div>
   <div class="grid g2">
-    <section class="panel"><div class="ph"><h3>City Shift Group ${esc(p.csGroup || "")} days · ${csYear}</h3><div class="tools"><button class="btn sm" data-a="meyr" data-y="${csYear - 1}" aria-label="${csYear - 1}">‹ ${csYear - 1}</button><button class="btn sm" data-a="meyr" data-y="${csYear + 1}" aria-label="${csYear + 1}">${csYear + 1} ›</button></div></div>${p.csGroup ? (csDays.length ? `<div class="list">${csDays.join("")}</div>` : none(`No group days in ${csYear}.`)) : none("No City Shift Group on your Roster entry.")}</section>
+    <section class="panel meli"><div class="ph"><h3>City Shift Group ${esc(p.csGroup || "")} days · ${csYear}</h3><div class="tools"><button class="btn sm" data-a="meyr" data-y="${csYear - 1}" aria-label="${csYear - 1}">‹ ${csYear - 1}</button><button class="btn sm" data-a="meyr" data-y="${csYear + 1}" aria-label="${csYear + 1}">${csYear + 1} ›</button></div></div>${p.csGroup ? (csDays.length ? `<div class="list">${csDays.join("")}</div>` : none(`No group days in ${csYear}.`)) : none("No City Shift Group on your Roster entry.")}</section>
     <section class="panel"><h3>Training · next 30 days</h3>${tr.length ? `<div class="list">${tr.slice(0, 10).map(x => li(esc(x.title), [`${dowOf(x.date)} ${fmtShort(x.date)}${x.time ? " · " + esc(x.time) : ""}`, x.location && esc(x.location), x.audience && esc(x.audience)].filter(Boolean).join(" · "), mineTxt(x.audience) ? pill("Your company", "info") : "")).join("")}</div>` : none("No training scheduled in the next 30 days.")}</section>
   </div>
   <section class="panel"><h3>Assignments and reports</h3>
@@ -1507,6 +1519,7 @@ document.addEventListener("click", async e => {
   if (a === "cardsnow") return cardsNow(el);
   if (a === "lhrecent") return recentLeaveChanges();
   if (a === "meyr"){ meYear = +el.dataset.y || 0; return render(); }
+  if (a === "meall"){ meAllLeave = !meAllLeave; return render(); }
   if (a === "clearsample") return clearSample(el);
   if (a === "import") return openImport();
   if (a === "impgo") return runImport(el);
