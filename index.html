@@ -156,6 +156,12 @@ details.co[open] summary{margin-bottom:10px}
 .mem.r5{background:#f2c200;color:#111;border-color:#c99f00}
 .mem.r5 small{color:#3a3000}
 .mem.r1{background:#111;color:#fff;border-color:#444}
+/* rank word next to a name (My Info), in the rank's color */
+.rk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid transparent;background:var(--soft);color:var(--ink)}
+.rk.r3{background:#b3261e;color:#fff}
+.rk.r2{background:#1d7148;color:#fff}
+.rk.r5{background:#f2c200;color:#111;border-color:#c99f00}
+.rk.r1{background:#111;color:#fff;border-color:#444}
 .mem.r3 small,.mem.r2 small,.mem.r1 small{color:rgba(255,255,255,.85)}
 /* paramedics (EMS licensure = Paramedic on the Roster): name letters in bright blue */
 .mem.medic b{color:#1e90ff}
@@ -1087,7 +1093,8 @@ function vMe(){
   const none = s => `<div class="hint">${s}</div>`;
   /* about the member */
   const yos = isDate(p.hireDate) ? ((dnum(t) - dnum(p.hireDate)) / 365.25).toFixed(1) : "";
-  const about = [["Rank", p.rank], ["Company", [p.station, p.unit].filter(Boolean).join(" · ")], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
+  const rankWord = RANK_TITLE[p.rank] || p.rank || "";
+  const about = [["Company", [p.station, p.unit].filter(Boolean).join(" · ")], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
     ["Hire date", isDate(p.hireDate) ? fmt(p.hireDate) + (yos ? ` · ${yos} years of service` : "") : ""]]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   /* leave: approved leave still to come (with any alternate days), pending requests, cancel requests */
@@ -1138,7 +1145,7 @@ function vMe(){
   return `${head}
   ${unread ? `<section class="panel"><div class="li"><div><div class="t">You have ${unread} unread message${unread > 1 ? "s" : ""}</div></div><div class="tools"><a class="btn sm" href="#messages">Open Messages</a></div></div></section>` : ""}
   <div class="grid g2">
-    <section class="panel"><h3>${esc(p.name)}</h3><dl class="kv">${about}</dl></section>
+    <section class="panel"><h3>${esc(p.name)}${rankWord ? ` - <span class="rk ${RANK_CLS[p.rank] || ""}">${esc(rankWord)}</span>` : ""}</h3><dl class="kv">${about}</dl></section>
     <section class="panel"><h3>Requirements</h3><dl class="kv">${reqs}</dl>${sched}${t2}</section>
   </div>
   <div class="grid g2">
