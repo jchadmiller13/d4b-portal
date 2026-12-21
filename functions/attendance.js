@@ -24,8 +24,8 @@ const CARDS = {
 };
 const cardsFor = y => { const c = CARDS[y]; return !c ? null : typeof c === "string" ? { id: c } : c; };
 /* the balance cells on each card, read as the block E21:W23: vacation hours/shifts (E23/H23), sick hours/shifts (T23/W23),
-   sick used this year in hours/shifts (T21/W21); and DE shifts this year (AJ16) */
-const BAL_ROW = "E21:W23", BAL_COL = { vacHours: [2, 0], vacShifts: [2, 3], sickHours: [2, 15], sickShifts: [2, 18], sickUsedHours: [0, 15], sickUsedShifts: [0, 18] }, DE_CELL = "AJ16";
+   vacation and sick used this year in hours/shifts (E21/H21, T21/W21); and DE shifts this year (AJ16) */
+const BAL_ROW = "E21:W23", BAL_COL = { vacHours: [2, 0], vacShifts: [2, 3], sickHours: [2, 15], sickShifts: [2, 18], sickUsedHours: [0, 15], sickUsedShifts: [0, 18], vacUsedHours: [0, 0], vacUsedShifts: [0, 3] }, DE_CELL = "AJ16";
 const STATUS_TAB = "Portal Sync";
 const FIRST_ROW = 4;            /* January is row 4, December row 15 */
 const COLS = "B:AF";            /* day 1 is column B, day 31 column AF */
