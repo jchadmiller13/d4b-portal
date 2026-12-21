@@ -1,0 +1,134 @@
+rules_version = '2';
+// TFD District 4-B portal security rules.
+// Only people listed in the "access" collection can read anything.
+// Viewers read; Editors (Captains) also add leave requests and post Assessment Scenarios; Admins write everything else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email != null && request.auth.token.email_verified == true; }
+    function accessDoc() { return /databases/$(database)/documents/access/$(email()); }
+    function member() { return signedIn() && exists(accessDoc()); }
+    function role() { return get(accessDoc()).data.role; }
+    function editor() { return member() && role() in ['editor', 'admin']; }
+    function admin() { return member() && role() == 'admin'; }
+    // Leave requests: who the signed-in member is on the Roster, and their company (kept in step with the Roster by the portal).
+    function me() { return get(accessDoc()).data; }
+    function myName() { return me().get('rosterName', me().get('name', '')); }
+    function myStation() { return me().get('station', ''); }
+    // pid is the member's personnel id saved on the request; the member must be on the requester's company.
+    function sameCompany(d) {
+      return d.get('pid', '') is string && d.get('pid', '') != '' && myStation() != ''
+        && exists(/databases/$(database)/documents/personnel/$(d.pid))
+        && get(/databases/$(database)/documents/personnel/$(d.pid)).data.get('name', '') == d.name
+        && get(/databases/$(database)/documents/personnel/$(d.pid)).data.get('station', '') == myStation();
+    }
+    // Admins: anyone. Captains (Editors): themselves or members of their own company. Everyone else: only themselves.
+    function mayRequestFor(d) { return admin() || (member() && d.name is string && d.name != '' && (d.name == myName() || (editor() && sameCompany(d)))); }
+
+
+    // Access list: each person can read their own entry; only Admins can see or change the list.
+    match /access/{who} {
+      allow read: if signedIn() && (who == email() || admin());
+      allow write: if admin();
+    }
+
+
+    // Personal details (addresses, birth dates, emergency contacts) are not stored in this app.
+    match /private/{id} {
+      allow read, write: if false;
+    }
+
+
+    // ROIC numbers: one doc per member (same ID as the personnel doc). Admins only.
+    match /roic/{id} {
+      allow read, write: if admin();
+    }
+
+
+    // Sign-in tracker: each member records their own last sign-in (only possible after confirming their email), and how many
+    // of their devices have phone alerts on (a whole number; the devices themselves stay private). Admins read it.
+    match /logins/{who} {
+      allow read: if admin();
+      allow write: if member() && who == email() && request.resource.data.keys().hasOnly(['last', 'name', 'alerts'])
+        && (!('alerts' in request.resource.data) || (request.resource.data.alerts is int && request.resource.data.alerts >= 0 && request.resource.data.alerts < 50));
+    }
+
+
+    // Phone alerts: each member saves and removes only their own devices. Nobody else (Admins included) can read them;
+    // the alert sender on the server reads them with its own access.
+    match /push/{who}/devices/{dev} {
+      allow read, delete: if member() && who == email();
+      allow create, update: if member() && who == email()
+        && request.resource.data.keys().hasOnly(['token', 'ua', 'added', 'name'])
+        && request.resource.data.token is string && request.resource.data.token.size() < 1000;
+    }
+
+
+    // Leave: only Admins approve or deny. Members request leave for themselves; Captains also for members of their company.
+    // A pending request can be withdrawn by the same people. Captains can edit details (not the status) for their company.
+    match /vacations/{id} {
+      allow write: if admin();
+      allow create: if member() && request.resource.data.status == 'Requested' && mayRequestFor(request.resource.data);
+      allow update: if editor() && request.resource.data.status == resource.data.status && mayRequestFor(resource.data) && mayRequestFor(request.resource.data);
+      allow delete: if member() && resource.data.status == 'Requested' && mayRequestFor(resource.data);
+    }
+
+
+
+
+    // Cancel-leave requests: sent in the requester's own name, for leave they may request for; only Admins decide.
+    match /cancels/{id} {
+      allow update, delete: if admin();
+      allow create: if member()
+        && request.resource.data.by == email()
+        && request.resource.data.status == 'Requested'
+        && request.resource.data.keys().hasOnly(['vacId', 'pid', 'name', 'date', 'scope', 'start', 'end', 'type', 'note', 'by', 'byName', 'status', 'added'])
+        && mayRequestFor(request.resource.data);
+    }
+
+
+
+
+    // Assessment Scenarios: Editors (Captains) and Admins post, edit and delete.
+    match /scenarios/{id} {
+      allow write: if editor();
+    }
+
+
+    // Messages: only Admins send or delete. A member reads only messages sent to their own email; Admins read all.
+    match /messages/{id} {
+      allow read: if admin() || (member() && email() in resource.data.recipients);
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['subject', 'body', 'from', 'fromName', 'to', 'recipients', 'people', 'sent'])
+        && request.resource.data.from == email()
+        && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 100
+        && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 2000
+        && request.resource.data.recipients is list && request.resource.data.recipients.size() > 0 && request.resource.data.recipients.size() <= 300
+        && request.resource.data.people is list && request.resource.data.people.size() <= 300;
+      allow delete: if admin();
+    }
+
+
+    // Read receipts: each member marks messages read in their own doc; Admins read them for the read count.
+    match /msgreads/{who} {
+      allow read: if admin() || (member() && who == email());
+      allow create, update: if member() && who == email()
+        && request.resource.data.keys().hasOnly(['read']) && request.resource.data.read is map && request.resource.data.read.size() < 5000;
+    }
+
+
+    // Leave balances (vacation, sick, duty exchange), copied from the attendance cards by the server: each member reads only
+    // their own; Admins read all. Nobody writes them from the portal.
+    match /balances/{id} {
+      allow read: if admin() || (member() && resource.data.name == myName());
+      allow write: if false;
+    }
+
+
+    // Everything else (roster, staffing, training, assignments, reports, settings): members read, only Admins write.
+    match /{coll}/{id} {
+      allow read: if member() && !(coll in ['access', 'private', 'roic', 'logins', 'push', 'messages', 'msgreads', 'balances']);
+      allow write: if admin() && !(coll in ['access', 'private', 'roic', 'logins', 'push', 'vacations', 'cancels', 'scenarios', 'messages', 'msgreads', 'balances']);
+    }
+  }
+}
