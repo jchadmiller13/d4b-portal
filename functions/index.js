@@ -353,7 +353,7 @@ exports.leaveHistory = onDocumentWritten("vacations/{id}", async event => {
 /* attendance cards: at 7:30 AM and 7:30 PM Central, and when an Admin taps "Update cards now" (writes
    cardsync/run.requestedAt), fill B day boxes on the Google Sheet cards (see attendance.js). The result is
    written back to cardsync/run (doneAt, message, error) for the Setup panel. */
-const { syncCards, CARDS } = require("./attendance");
+const { syncCards, CARDS, cardsFor } = require("./attendance");
 async function runCards(source) {
   let out;
   try {
@@ -361,11 +361,17 @@ async function runCards(source) {
     state.assignments = docs(await db.collection("assignments").get());
     const st = makeStaffing(state), through = st.today(), year = +through.slice(0, 4);
     const r = await syncCards(state, st, { year, through });
-    const first = Object.keys(CARDS).map(Number).filter(y => y > year).sort()[0];
+    const first = Object.keys(CARDS).map(Number).filter(y => y > year).sort()[0], card = cardsFor(year);
     out = { doneAt: Date.now(), source, error: "",
-      message: r.skipped ? (first ? `Nothing to fill yet: the ${first} cards start with the first B shift of ${first}` : `No attendance card Sheet is set up for ${year}`)
-        : `${r.boxes} day box${r.boxes === 1 ? "" : "es"} changed${r.missing.length ? ` · no card for ${r.missing.join(", ")}` : ""}` };
-    logger.info("attendance-cards", { source, ...r });
+      message: r.skipped ? (card && card.from ? `Nothing to fill yet: the ${year} cards fill from ${card.from}` : first ? `Nothing to fill yet: the ${first} cards start with the first B shift of ${first}` : `No attendance card Sheet is set up for ${year}`)
+        : `${r.boxes} day box${r.boxes === 1 ? "" : "es"} changed${r.missing.length ? ` · no card for ${r.missing.join(", ")}` : ""}${r.balances ? ` · balances updated for ${r.balances.size}` : ""}` };
+    /* each member's balances from their card → balances/{personnel id}; readable only by that member and Admins */
+    if (r.balances) {
+      const asOf = Date.now();
+      await Promise.all([...r.balances].map(([name, b]) => { const p = state.personnel.find(x => x.name === name);
+        return p ? db.doc(`balances/${p.id}`).set({ name, year, ...b, asOf }) : null; }));
+    }
+    logger.info("attendance-cards", { source, cards: r.cards, boxes: r.boxes, missing: r.missing, balances: r.balances ? r.balances.size : 0, skipped: !!r.skipped });
   } catch (e) {
     out = { doneAt: Date.now(), source, message: "", error: `Update failed: ${String(e && e.message || e).slice(0, 200)}` };
     logger.error("attendance-cards", { source, error: String(e && e.message || e) });
