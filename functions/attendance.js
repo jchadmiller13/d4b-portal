@@ -23,9 +23,9 @@ const CARDS = {
   2027: { id: "1x2erzyp2O1rR3bv3geY3FBWMnCR9TliMdJl5vinJufw", balances: false }
 };
 const cardsFor = y => { const c = CARDS[y]; return !c ? null : typeof c === "string" ? { id: c } : c; };
-/* the balance cells on each card: vacation hours/shifts (E23/H23), sick hours/shifts (T23/W23) read as row E23:W23,
-   and DE shifts this year (AJ16) */
-const BAL_ROW = "E23:W23", BAL_COL = { vacHours: 0, vacShifts: 3, sickHours: 15, sickShifts: 18 }, DE_CELL = "AJ16";
+/* the balance cells on each card, read as the block E21:W23: vacation hours/shifts (E23/H23), sick hours/shifts (T23/W23),
+   sick used this year in hours/shifts (T21/W21); and DE shifts this year (AJ16) */
+const BAL_ROW = "E21:W23", BAL_COL = { vacHours: [2, 0], vacShifts: [2, 3], sickHours: [2, 15], sickShifts: [2, 18], sickUsedHours: [0, 15], sickUsedShifts: [0, 18] }, DE_CELL = "AJ16";
 const STATUS_TAB = "Portal Sync";
 const FIRST_ROW = 4;            /* January is row 4, December row 15 */
 const COLS = "B:AF";            /* day 1 is column B, day 31 column AF */
@@ -130,8 +130,8 @@ async function syncCards(state, st, { year, through, fetchToken = token, call = 
   if (card.balances && names.length) {
     const got = await call(tok, `${id}/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&${names.flatMap(n => [BAL_ROW, DE_CELL].map(c => "ranges=" + encodeURIComponent(`${q(map.get(n))}!${c}`))).join("&")}`);
     const num = x => { if (x === "" || x == null) return null; x = Number(x); return Number.isFinite(x) ? Math.round(x * 100) / 100 : null; };
-    balances = new Map(names.map((n, i) => { const row = ((got.valueRanges[i * 2] || {}).values || [])[0] || [], de = (((got.valueRanges[i * 2 + 1] || {}).values || [])[0] || [])[0];
-      return [n, { ...Object.fromEntries(Object.entries(BAL_COL).map(([k, j]) => [k, num(row[j])])), deShifts: num(de) }]; }));
+    balances = new Map(names.map((n, i) => { const rows = (got.valueRanges[i * 2] || {}).values || [], de = (((got.valueRanges[i * 2 + 1] || {}).values || [])[0] || [])[0];
+      return [n, { ...Object.fromEntries(Object.entries(BAL_COL).map(([k, [r, c]]) => [k, num((rows[r] || [])[c])])), deShifts: num(de) }]; }));
   }
   return { cards: data.length - 1, boxes, missing, balances, filled: fill };
 }
