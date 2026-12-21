@@ -11,6 +11,7 @@
    (same two triggers) leave approved or turned back, or a move in or out, for the next B shift →
                   that company's Captain (or its highest rank; plus the acting officer if they're off)
    messageAlerts  messages/{id} created by an Admin → every recipient: sender's name and the subject only
+   attendanceCards every day 7:30 AM Central → fills B day boxes on the attendance card Google Sheet (attendance.js)
 
    A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
    rosterName is that member's Roster name (for someone who signs in with a different email).
@@ -319,4 +320,13 @@ exports.messageAlerts = onDocumentCreated("messages/{id}", async event => {
 });
 
 /* helpers, exposed only to the local test harness */
+/* attendance cards: every morning at 7:30 Central, fill B day boxes on the Google Sheet cards (see attendance.js) */
+const { syncCards } = require("./attendance");
+exports.attendanceCards = onSchedule({ schedule: "30 7 * * *", timeZone: TZ, retryCount: 1, timeoutSeconds: 120 }, async () => {
+  const state = await loadState();
+  state.assignments = docs(await db.collection("assignments").get());
+  const st = makeStaffing(state), through = st.today();
+  const r = await syncCards(state, st, { year: +through.slice(0, 4), through });
+  logger.info("attendance-cards", r);
+});
 if (process.env.D4B_TEST) exports._t = { messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
