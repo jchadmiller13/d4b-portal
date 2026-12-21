@@ -100,25 +100,28 @@ const q = t => `'${t.replace(/'/g, "''")}'`;
 /* one run: read every matched card's grid in one call, write only the cards that changed in one call */
 async function syncCards(state, st, { year, through, fetchToken = token, call = api, now = new Date() }) {
   const card = cardsFor(year), id = card && card.id;
-  if (!id || through < `${year}-01-01` || (card.from && through < card.from)) return { skipped: true };
+  if (!id || through < `${year}-01-01`) return { skipped: true };
+  /* before the year's first fill day nothing is written, but the balances are still copied */
+  const fill = !(card.from && through < card.from);
+  if (!fill && !card.balances) return { skipped: true };
   const tok = await fetchToken();
   const meta = await call(tok, `${id}?fields=sheets.properties.title`);
   const tabs = meta.sheets.map(s => s.properties.title);
-  const codes = cardCodes(state, st, year, through, card.from);
+  const codes = fill ? cardCodes(state, st, year, through, card.from) : new Map(state.personnel.filter(p => p.name && p.shift === (st.S().homeShift || "B")).map(p => [p.name, {}]));
   const { map, missing } = matchTabs([...codes.keys()], tabs);
   const names = [...map.keys()];
   const range = n => `${q(map.get(n))}!B${FIRST_ROW}:AF${FIRST_ROW + 11}`;
   let grids = [];
-  if (names.length) {
+  if (fill && names.length) {
     const got = await call(tok, `${id}/values:batchGet?valueRenderOption=FORMULA&${names.map(n => "ranges=" + encodeURIComponent(range(n))).join("&")}`);
     grids = got.valueRanges.map(v => v.values || []);
   }
   const data = []; let boxes = 0;
-  names.forEach((n, i) => { const m = mergeGrid(grids[i], codes.get(n)); if (m.changed) { boxes += m.changed; data.push({ range: range(n), values: m.grid }); } });
+  if (fill) names.forEach((n, i) => { const m = mergeGrid(grids[i], codes.get(n)); if (m.changed) { boxes += m.changed; data.push({ range: range(n), values: m.grid }); } });
   if (!tabs.includes(STATUS_TAB)) await call(tok, `${id}:batchUpdate`, { requests: [{ addSheet: { properties: { title: STATUS_TAB } } }] });
   const stamp = now.toLocaleString("en-US", { timeZone: "America/Chicago" });
   const status = [[`Filled from the TFD District 4-B portal at 7:30 AM and 7:30 PM (Setup → Update cards now fills right away). B day boxes${card.from ? ` from ${card.from} on` : ""} are set to the portal's code; edits there are replaced.`],
-    ["Last run", stamp], ["Through", through], ["Day boxes changed", boxes], ["Cards changed", data.length],
+    ["Last run", stamp], ["Through", fill ? through : `nothing filled yet (starts ${card.from})`], ["Day boxes changed", boxes], ["Cards changed", data.length],
     ["B members with no card", missing.join(", ") || "None"]];
   data.push({ range: `${q(STATUS_TAB)}!A1:B6`, values: status.map(r => r.concat(Array(2 - r.length).fill(""))) });
   await call(tok, `${id}/values:batchUpdate`, { valueInputOption: "USER_ENTERED", data });
@@ -130,7 +133,7 @@ async function syncCards(state, st, { year, through, fetchToken = token, call = 
     balances = new Map(names.map((n, i) => { const row = ((got.valueRanges[i * 2] || {}).values || [])[0] || [], de = (((got.valueRanges[i * 2 + 1] || {}).values || [])[0] || [])[0];
       return [n, { ...Object.fromEntries(Object.entries(BAL_COL).map(([k, j]) => [k, num(row[j])])), deShifts: num(de) }]; }));
   }
-  return { cards: data.length - 1, boxes, missing, balances };
+  return { cards: data.length - 1, boxes, missing, balances, filled: fill };
 }
 
 module.exports = { syncCards, cardCodes, codeFor, matchTabs, mergeGrid, CARDS, cardsFor };
