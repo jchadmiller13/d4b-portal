@@ -11,7 +11,8 @@
    (same two triggers) leave approved or turned back, or a move in or out, for the next B shift →
                   that company's Captain (or its highest rank; plus the acting officer if they're off)
    messageAlerts  messages/{id} created by an Admin → every recipient: sender's name and the subject only
-   attendanceCards every day 7:30 AM Central → fills B day boxes on the attendance card Google Sheet (attendance.js)
+   attendanceCards 7:30 AM and 7:30 PM Central → fills B day boxes on the attendance card Google Sheet (attendance.js)
+   attendanceNow  cardsync/run requestedAt set by an Admin (Setup → Update cards now) → the same fill, right away
 
    A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
    rosterName is that member's Roster name (for someone who signs in with a different email).
@@ -320,13 +321,35 @@ exports.messageAlerts = onDocumentCreated("messages/{id}", async event => {
 });
 
 /* helpers, exposed only to the local test harness */
-/* attendance cards: every morning at 7:30 Central, fill B day boxes on the Google Sheet cards (see attendance.js) */
-const { syncCards } = require("./attendance");
-exports.attendanceCards = onSchedule({ schedule: "30 7 * * *", timeZone: TZ, retryCount: 1, timeoutSeconds: 120 }, async () => {
-  const state = await loadState();
-  state.assignments = docs(await db.collection("assignments").get());
-  const st = makeStaffing(state), through = st.today();
-  const r = await syncCards(state, st, { year: +through.slice(0, 4), through });
-  logger.info("attendance-cards", r);
+/* attendance cards: at 7:30 AM and 7:30 PM Central, and when an Admin taps "Update cards now" (writes
+   cardsync/run.requestedAt), fill B day boxes on the Google Sheet cards (see attendance.js). The result is
+   written back to cardsync/run (doneAt, message, error) for the Setup panel. */
+const { syncCards, CARDS } = require("./attendance");
+async function runCards(source) {
+  let out;
+  try {
+    const state = await loadState();
+    state.assignments = docs(await db.collection("assignments").get());
+    const st = makeStaffing(state), through = st.today(), year = +through.slice(0, 4);
+    const r = await syncCards(state, st, { year, through });
+    const first = Object.keys(CARDS).map(Number).filter(y => y > year).sort()[0];
+    out = { doneAt: Date.now(), source, error: "",
+      message: r.skipped ? (first ? `Nothing to fill yet: the ${first} cards start with the first B shift of ${first}` : `No attendance card Sheet is set up for ${year}`)
+        : `${r.boxes} day box${r.boxes === 1 ? "" : "es"} changed${r.missing.length ? ` · no card for ${r.missing.join(", ")}` : ""}` };
+    logger.info("attendance-cards", { source, ...r });
+  } catch (e) {
+    out = { doneAt: Date.now(), source, message: "", error: `Update failed: ${String(e && e.message || e).slice(0, 200)}` };
+    logger.error("attendance-cards", { source, error: String(e && e.message || e) });
+  }
+  await db.doc("cardsync/run").set(out, { merge: true });
+  return out;
+}
+exports.attendanceCards = onSchedule({ schedule: "30 7,19 * * *", timeZone: TZ, retryCount: 0, timeoutSeconds: 120 }, async () => { await runCards("schedule"); });
+exports.attendanceNow = onDocumentWritten({ document: "cardsync/{id}", maxInstances: 1, timeoutSeconds: 120 }, async event => {
+  const before = snapData(event.data && event.data.before) || {}, after = snapData(event.data && event.data.after);
+  /* only a new request on cardsync/run; the function's own write back (doneAt) changes nothing here */
+  if (event.params.id !== "run" || !after || !after.requestedAt || after.requestedAt === before.requestedAt) return;
+  if (!(await once(event.id, "cards-now"))) return;
+  await runCards("button");
 });
 if (process.env.D4B_TEST) exports._t = { messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
