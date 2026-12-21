@@ -156,6 +156,10 @@ details.co[open] summary{margin-bottom:10px}
 .mem.r5{background:#f2c200;color:#111;border-color:#c99f00}
 .mem.r5 small{color:#3a3000}
 .mem.r1{background:#111;color:#fff;border-color:#444}
+/* My Info: assignment details in one row under the name */
+.meabout{display:flex;flex-wrap:wrap;gap:10px 36px;margin-top:4px}
+.meabout div{display:flex;flex-direction:column;gap:2px}
+.meabout .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 /* rank word next to a name (My Info), in the rank's color */
 .rk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid transparent;background:var(--soft);color:var(--ink)}
 .rk.r3{background:#b3261e;color:#fff}
@@ -1096,7 +1100,7 @@ function vMe(){
   const rankWord = RANK_TITLE[p.rank] || p.rank || "";
   const about = [["Company", p.station || p.unit], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
     ["Hire date", isDate(p.hireDate) ? fmt(p.hireDate) + (yos ? ` · ${yos} years of service` : "") : ""]]
-    .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    .filter(([, v]) => v).map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
   /* leave: approved leave still to come (with any alternate days), pending requests, cancel requests */
   const mineV = state.vacations.filter(v => v.name === p.name);
   const altDays = v => { const out = []; if ((v.type || "Vacation") !== "Vacation") return out;
@@ -1144,21 +1148,19 @@ function vMe(){
   let unread = 0; try { if (p.name === mine && typeof unreadCount === "function") unread = unreadCount(); } catch (e) {}
   return `${head}
   ${unread ? `<section class="panel"><div class="li"><div><div class="t">You have ${unread} unread message${unread > 1 ? "s" : ""}</div></div><div class="tools"><a class="btn sm" href="#messages">Open Messages</a></div></div></section>` : ""}
+  <section class="panel"><h3>${esc(p.name)}${rankWord ? ` - <span class="rk ${RANK_CLS[p.rank] || ""}">${esc(rankWord)}</span>` : ""}</h3><div class="meabout">${about}</div></section>
   <div class="grid g2">
-    <section class="panel"><h3>${esc(p.name)}${rankWord ? ` - <span class="rk ${RANK_CLS[p.rank] || ""}">${esc(rankWord)}</span>` : ""}</h3><dl class="kv">${about}</dl></section>
     <section class="panel"><h3>Requirements</h3><dl class="kv">${reqs}</dl>${sched}${t2}</section>
-  </div>
-  <div class="grid g2">
     <section class="panel"><h3>Leave</h3>${leaveHtml}</section>
-    <section class="panel"><div class="ph"><h3>City Shift Group ${esc(p.csGroup || "")} days · ${csYear}</h3><div class="tools"><button class="btn sm" data-a="meyr" data-y="${csYear - 1}" aria-label="${csYear - 1}">‹ ${csYear - 1}</button><button class="btn sm" data-a="meyr" data-y="${csYear + 1}" aria-label="${csYear + 1}">${csYear + 1} ›</button></div></div>${p.csGroup ? (csDays.length ? `<div class="list">${csDays.join("")}</div>` : none(`No group days in ${csYear}.`)) : none("No City Shift Group on your Roster entry.")}</section>
   </div>
   <div class="grid g2">
+    <section class="panel"><div class="ph"><h3>City Shift Group ${esc(p.csGroup || "")} days · ${csYear}</h3><div class="tools"><button class="btn sm" data-a="meyr" data-y="${csYear - 1}" aria-label="${csYear - 1}">‹ ${csYear - 1}</button><button class="btn sm" data-a="meyr" data-y="${csYear + 1}" aria-label="${csYear + 1}">${csYear + 1} ›</button></div></div>${p.csGroup ? (csDays.length ? `<div class="list">${csDays.join("")}</div>` : none(`No group days in ${csYear}.`)) : none("No City Shift Group on your Roster entry.")}</section>
     <section class="panel"><h3>Training · next 30 days</h3>${tr.length ? `<div class="list">${tr.slice(0, 10).map(x => li(esc(x.title), [`${dowOf(x.date)} ${fmtShort(x.date)}${x.time ? " · " + esc(x.time) : ""}`, x.location && esc(x.location), x.audience && esc(x.audience)].filter(Boolean).join(" · "), mineTxt(x.audience) ? pill("Your company", "info") : "")).join("")}</div>` : none("No training scheduled in the next 30 days.")}</section>
-    <section class="panel"><h3>Assignments and reports</h3>
+  </div>
+  <section class="panel"><h3>Assignments and reports</h3>
       ${asg.length ? `<div class="list">${asg.map(a => li(esc(a.assignment || a.type), [esc(a.type || ""), a.start ? `${fmtShort(a.start)}${a.end ? "–" + fmtShort(a.end) : ""}` : ""].filter(Boolean).join(" · "), pill(asgState(a)[0], asgState(a)[1]))).join("")}</div>` : none("No special assignments.")}
       ${reps.length ? `<div class="fhead">Reports you're responsible for</div><div class="list">${reps.map(({ r, s }) => li(esc(r.title), `${esc(r.frequency || "")}${r.due ? " · due " + fmtShort(r.due) : ""}`, pill(s[0], s[1]))).join("")}</div>` : ""}
-    </section>
-  </div>`;
+  </section>`;
 }
 function vRequirements(){
   const m = S().reqMonths, cos = ["All", ...stationNames()];
