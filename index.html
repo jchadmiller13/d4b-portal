@@ -175,7 +175,9 @@ details.co[open] summary{margin-bottom:10px}
 .mebal .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .mebal b{font-size:26px;line-height:1.15}
 .mebal small{color:var(--muted)}
-.mebal small b.used{font-size:inherit;color:var(--ink)}
+.mebal div.split{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:12px}
+.mebal div.split>div{display:flex;flex-direction:column;gap:2px;padding:0;border:0;border-radius:0}
+.mebal div.split>.r{align-items:flex-end;text-align:right}
 @media (max-width:640px){.mebal{grid-template-columns:minmax(0,1fr)}.mebal b{font-size:22px}}
 /* rank word next to a name (My Info), in the rank's color */
 .rk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid transparent;background:var(--soft);color:var(--ink)}
@@ -1176,7 +1178,7 @@ function vMe(){
   const balWhen = b => { const d = new Date(b.asOf); return `${MON[d.getMonth()]} ${d.getDate()} · ${pad(d.getHours())}${pad(d.getMinutes())}`; };
   const balHtml = bal ? `<div class="mebal">
       <div><span class="k">Vacation</span><b>${n2(bal.vacHours)} hrs</b><small>${n2(bal.vacShifts)} shifts</small></div>
-      <div><span class="k">Sick leave</span><b>${n2(bal.sickHours)} hrs</b><small>${n2(bal.sickShifts)} shifts</small>${bal.sickUsedShifts != null ? `<small><b class="used">${n2(bal.sickUsedShifts)}</b> shifts used in ${esc(String(bal.year || ""))}</small>` : ""}</div>
+      <div class="split"><div><span class="k">Sick leave</span><b>${n2(bal.sickHours)} hrs</b><small>${n2(bal.sickShifts)} shifts</small></div>${bal.sickUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.sickUsedShifts)}</b><small>shifts</small></div>` : ""}</div>
       <div><span class="k">Duty exchange</span><b>${n2(bal.deShifts)}</b><small>shifts used in ${esc(String(bal.year || ""))}</small></div>
     </div><div class="hint">From the ${esc(String(bal.year || ""))} attendance card · as of ${balWhen(bal)}. Questions about a balance: ask an Admin.</div>`
     : bal === null || bal === undefined ? none("Loading balances…") : none("Balances aren't available yet.");
