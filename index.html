@@ -1094,7 +1094,7 @@ function vMe(){
   /* about the member */
   const yos = isDate(p.hireDate) ? ((dnum(t) - dnum(p.hireDate)) / 365.25).toFixed(1) : "";
   const rankWord = RANK_TITLE[p.rank] || p.rank || "";
-  const about = [["Company", [p.station, p.unit].filter(Boolean).join(" · ")], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
+  const about = [["Company", p.station || p.unit], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
     ["Hire date", isDate(p.hireDate) ? fmt(p.hireDate) + (yos ? ` · ${yos} years of service` : "") : ""]]
     .filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
   /* leave: approved leave still to come (with any alternate days), pending requests, cancel requests */
