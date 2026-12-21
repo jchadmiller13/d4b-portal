@@ -364,7 +364,7 @@ async function runCards(source) {
     const first = Object.keys(CARDS).map(Number).filter(y => y > year).sort()[0], card = cardsFor(year);
     out = { doneAt: Date.now(), source, error: "",
       message: r.skipped ? (card && card.from ? `Nothing to fill yet: the ${year} cards fill from ${card.from}` : first ? `Nothing to fill yet: the ${first} cards start with the first B shift of ${first}` : `No attendance card Sheet is set up for ${year}`)
-        : `${r.boxes} day box${r.boxes === 1 ? "" : "es"} changed${r.missing.length ? ` · no card for ${r.missing.join(", ")}` : ""}${r.balances ? ` · balances updated for ${r.balances.size}` : ""}` };
+        : r.filled === false ? `Balances updated for ${r.balances ? r.balances.size : 0}; the ${year} cards fill from ${card.from}` : `${r.boxes} day box${r.boxes === 1 ? "" : "es"} changed${r.missing.length ? ` · no card for ${r.missing.join(", ")}` : ""}${r.balances ? ` · balances updated for ${r.balances.size}` : ""}` };
     /* each member's balances from their card → balances/{personnel id}; readable only by that member and Admins */
     if (r.balances) {
       const asOf = Date.now();
