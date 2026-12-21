@@ -1098,7 +1098,7 @@ function vMe(){
   /* about the member */
   const yos = isDate(p.hireDate) ? ((dnum(t) - dnum(p.hireDate)) / 365.25).toFixed(1) : "";
   const rankWord = RANK_TITLE[p.rank] || p.rank || "";
-  const about = [["Company", p.station || p.unit], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
+  const about = [["Company", p.station || p.unit], ["EMS", p.licensure], ["Riding position", p.position], ["Platoon", p.shift], ["City Shift Group", p.csGroup],
     ["Hire date", isDate(p.hireDate) ? fmt(p.hireDate) + (yos ? ` · ${yos} years of service` : "") : ""]]
     .filter(([, v]) => v).map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
   /* leave: approved leave still to come (with any alternate days), pending requests, cancel requests */
@@ -1132,7 +1132,7 @@ function vMe(){
   const ts = trainStat(p);
   const reqs = [["EMS refresher", reqStat(p.refresher, m.refresher).html], ["Physical", physStat(p).html], ["PAT", p.mandatory === "No" ? pill("Not mandatory", "") : reqStat(p.pat, m.pat).html],
     ["HazMat Ops", reqStat(p.hazmat, m.hazmat).html], ["PPE", p.ppe ? (isDate(p.ppe) ? fmtShort(p.ppe) : pill("Done", "ok")) : pill("None on file", "warn")],
-    ["EMS license", esc(p.licensure || "—") + (p.licYear ? ` <span class="hint">Expires ${esc(p.licYear.toLowerCase())} years</span>` : "")]]
+    ["EMS license", p.licYear ? `Expires ${esc(p.licYear.toLowerCase())} years` : "—"]]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd><div class="cell2">${v}</div></dd>`).join("");
   const t2 = ts ? `<div class="fhead">T2 hours ${t.slice(0, 4)}</div><div style="display:flex;justify-content:space-between;gap:6px"><b>${hrs(ts.yr)} / ${hrs(ts.req)}</b>${ts.behind ? pill(ts.v2 ? `Behind ${hrs(ts.short)}` : "Behind", "warn") : pill("On pace", "ok")}</div>
     <div class="meter" style="margin-top:4px"><div class="f${ts.behind ? " crit" : ""}" style="width:${Math.min(100, ts.yr / ts.req * 100)}%"></div>${ts.v2 && ts.target ? `<div class="min" style="left:${Math.min(100, ts.target / ts.req * 100)}%"></div>` : ""}</div>
