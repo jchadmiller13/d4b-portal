@@ -1,9 +1,9 @@
 /* TFD District 4-B portal: attendance cards.
-   Every morning at 7:30 Central, fills the day boxes on each B platoon member's attendance card
+   At 7:30 AM and 7:30 PM Central (and when an Admin taps Setup → Update cards now), fills the day boxes on each B platoon member's attendance card
    (Google Sheet in Chad's Drive) from the portal's leave and daily staffing, the same way the Daily
    Staffing tab shows the day. Only B days from Jan 1 through today are written; other days, the
    formulas, carryovers, adjustments and the Summary tab are never touched. The portal wins: a B day
-   box is set to the portal's code every run, so a fix made in the portal shows up the next morning.
+   box is set to the portal's code every run, so a fix made in the portal shows up on the next run.
 
    Codes: CS City Shift group day (and flex day) · V / Vd / Vn Vacation (full / day / night) ·
           S Sick and FMLA · IL Injury · ML Military · DE Duty exchange ·
@@ -106,7 +106,7 @@ async function syncCards(state, st, { year, through, fetchToken = token, call = 
   names.forEach((n, i) => { const m = mergeGrid(grids[i], codes.get(n)); if (m.changed) { boxes += m.changed; data.push({ range: range(n), values: m.grid }); } });
   if (!tabs.includes(STATUS_TAB)) await call(tok, `${id}:batchUpdate`, { requests: [{ addSheet: { properties: { title: STATUS_TAB } } }] });
   const stamp = now.toLocaleString("en-US", { timeZone: "America/Chicago" });
-  const status = [["Filled from the TFD District 4-B portal every morning at 7:30. B day boxes are set to the portal's code; edits there are replaced."],
+  const status = [["Filled from the TFD District 4-B portal at 7:30 AM and 7:30 PM (Setup → Update cards now fills right away). B day boxes are set to the portal's code; edits there are replaced."],
     ["Last run", stamp], ["Through", through], ["Day boxes changed", boxes], ["Cards changed", data.length],
     ["B members with no card", missing.join(", ") || "None"]];
   data.push({ range: `${q(STATUS_TAB)}!A1:B6`, values: status.map(r => r.concat(Array(2 - r.length).fill(""))) });
