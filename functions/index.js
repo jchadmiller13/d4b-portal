@@ -11,6 +11,7 @@
    (same two triggers) leave approved or turned back, or a move in or out, for the next B shift →
                   that company's Captain (or its highest rank; plus the acting officer if they're off)
    messageAlerts  messages/{id} created by an Admin → every recipient: sender's name and the subject only
+   leaveHistory   vacations/{id}: every change → leavehistory (who, when, what changed), shown to Admins in the portal
    attendanceCards 7:30 AM and 7:30 PM Central → fills B day boxes on the attendance card Google Sheet (attendance.js)
    attendanceNow  cardsync/run requestedAt set by an Admin (Setup → Update cards now) → the same fill, right away
 
@@ -321,6 +322,34 @@ exports.messageAlerts = onDocumentCreated("messages/{id}", async event => {
 });
 
 /* helpers, exposed only to the local test harness */
+/* leave change history: every add, edit, approval, denial, withdrawal or deletion of leave → leavehistory/{event id}
+   (the event id makes a repeated delivery overwrite the same record). Who did it comes from the editedBy stamp the
+   portal puts on each leave write; a write that didn't carry a fresh stamp (a file load) shows "not recorded". */
+const LEAVE_FIELDS = ["name", "type", "portion", "start", "end", "status", "note", "shift", "flexFrom", "flexTo", "outsideSlots"];
+const val = (d, k) => (d && d[k] != null ? d[k] : "");
+function historyEntry(before, after, leaveId, at) {
+  const changes = LEAVE_FIELDS.filter(k => String(val(before, k)) !== String(val(after, k))).map(k => ({ field: k, from: val(before, k), to: val(after, k) }));
+  if (before && after && !changes.length) return null;   /* only the stamp or other bookkeeping changed */
+  let by = "", byName = "";
+  if (after && after.editedAt && after.editedAt !== val(before, "editedAt")) { by = after.editedBy || ""; byName = after.editedByName || ""; }
+  else if (!after && before && before.editedAt && at - before.editedAt < 120e3) { by = before.editedBy || ""; byName = before.editedByName || ""; }
+  /* a member withdrawing their own pending request can't stamp it first; only they (or an Admin or Captain, who can stamp) can delete it */
+  else if (!after && before && before.status === "Requested") byName = before.name || "";
+  const action = !before ? (after.status === "Requested" ? "Requested" : `Added (${after.status || "no status"})`)
+    : !after ? (before.status === "Requested" ? "Withdrawn" : "Deleted")
+    : before.status !== after.status ? (after.status === "Approved" || after.status === "Denied" ? after.status : `Status ${before.status || "(blank)"} → ${after.status || "(blank)"}`)
+    : "Edited";
+  const pick = d => (d ? Object.fromEntries(LEAVE_FIELDS.filter(k => d[k] != null && d[k] !== "").map(k => [k, d[k]])) : null);
+  const d = after || before;
+  return { leaveId, at, by, byName, action, member: d.name || "", summary: leaveWhat(d), changes, before: pick(before), after: pick(after) };
+}
+exports.leaveHistory = onDocumentWritten("vacations/{id}", async event => {
+  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
+  const at = Date.parse(event.time) || Date.now();
+  const h = historyEntry(before, after, event.params.id, at);
+  if (h) await db.doc(`leavehistory/${event.id}`).set(h);
+});
+
 /* attendance cards: at 7:30 AM and 7:30 PM Central, and when an Admin taps "Update cards now" (writes
    cardsync/run.requestedAt), fill B day boxes on the Google Sheet cards (see attendance.js). The result is
    written back to cardsync/run (doneAt, message, error) for the Setup panel. */
@@ -352,4 +381,4 @@ exports.attendanceNow = onDocumentWritten({ document: "cardsync/{id}", maxInstan
   if (!(await once(event.id, "cards-now"))) return;
   await runCards("button");
 });
-if (process.env.D4B_TEST) exports._t = { messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
+if (process.env.D4B_TEST) exports._t = { historyEntry, messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
