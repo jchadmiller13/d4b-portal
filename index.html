@@ -157,9 +157,13 @@ details.co[open] summary{margin-bottom:10px}
 .mem.r5 small{color:#3a3000}
 .mem.r1{background:#111;color:#fff;border-color:#444}
 /* My Info: assignment details in one row under the name */
-.meabout{display:flex;flex-wrap:wrap;gap:10px 36px;margin-top:4px}
-.meabout div{display:flex;flex-direction:column;gap:2px}
-.meabout .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.meabout{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 40px;margin-top:10px}
+.meabout div{display:flex;flex-direction:column;gap:4px}
+.meabout .k{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.meabout b{font-size:22px;line-height:1.2}
+.mename{font-size:28px}
+.mename .rk{font-size:22px;vertical-align:3px}
+@media (max-width:640px){.meabout{justify-content:flex-start;gap:12px 28px}.meabout b{font-size:18px}.mename{font-size:22px}.mename .rk{font-size:18px}}
 /* rank word next to a name (My Info), in the rank's color */
 .rk{display:inline-block;padding:1px 8px;border-radius:4px;border:1px solid transparent;background:var(--soft);color:var(--ink)}
 .rk.r3{background:#b3261e;color:#fff}
@@ -1148,7 +1152,7 @@ function vMe(){
   let unread = 0; try { if (p.name === mine && typeof unreadCount === "function") unread = unreadCount(); } catch (e) {}
   return `${head}
   ${unread ? `<section class="panel"><div class="li"><div><div class="t">You have ${unread} unread message${unread > 1 ? "s" : ""}</div></div><div class="tools"><a class="btn sm" href="#messages">Open Messages</a></div></div></section>` : ""}
-  <section class="panel"><h3>${esc(p.name)}${rankWord ? ` - <span class="rk ${RANK_CLS[p.rank] || ""}">${esc(rankWord)}</span>` : ""}</h3><div class="meabout">${about}</div></section>
+  <section class="panel"><h3 class="mename">${esc(p.name)}${rankWord ? ` - <span class="rk ${RANK_CLS[p.rank] || ""}">${esc(rankWord)}</span>` : ""}</h3><div class="meabout">${about}</div></section>
   <div class="grid g2">
     <section class="panel"><h3>Requirements</h3><dl class="kv">${reqs}</dl>${sched}${t2}</section>
     <section class="panel"><h3>Leave</h3>${leaveHtml}</section>
