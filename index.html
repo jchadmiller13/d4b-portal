@@ -161,6 +161,7 @@ details.co[open] summary{margin-bottom:10px}
 .meabout div{display:flex;flex-direction:column;gap:4px}
 .meabout .k{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .meabout b{font-size:22px;line-height:1.2}
+.mehead{font-size:34px}
 .mename{font-size:28px;margin:0}
 .mestrip{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 32px}
 .mestrip .mename{font-size:24px;white-space:nowrap}
@@ -1100,7 +1101,7 @@ let meView = "", meYear = 0;
 function vMe(){
   const mine = myName(), who = isAdmin ? (meView || mine) : mine, p = person(who), t = today(), m = S().reqMonths;
   const pick = isAdmin ? `<label for="meWho" style="flex-direction:row;align-items:center;gap:6px">Member <select id="meWho" class="inline"><option value="">Choose…</option>${names().map(n => `<option${n === who ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : "";
-  const head = `<div class="head"><h2>My Info${p && p.name !== mine ? ` · ${esc(p.name)}` : ""}</h2><div class="tools">${pick}<a class="btn" href="#dashboard">Back to Dashboard</a></div></div>`;
+  const head = `<div class="head"><h2 class="mehead">My Info</h2><div class="tools">${pick}<a class="btn" href="#dashboard">Back to Dashboard</a></div></div>`;
   if (!p) return head + `<section class="panel"><div class="hint">${isAdmin ? "Choose a member to see their My Info page the way they see it." : "The portal couldn't match your sign-in email to the Roster, so it can't show your information. Ask an Admin to check the email on your Roster entry."}</div></section>`;
   const li = (title, detail, tag) => `<div class="li"><div><div class="t">${title}</div>${detail ? `<div class="d">${detail}</div>` : ""}</div>${tag ? `<div class="tools">${tag}</div>` : ""}</div>`;
   const none = s => `<div class="hint">${s}</div>`;
