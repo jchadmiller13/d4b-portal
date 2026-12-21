@@ -11,10 +11,21 @@
           TT temporary transfer (moved to another company, Detail out, Trade out, an active Detail assignment) ·
           LD Light duty (active Light duty assignment). Blank = worked on their own company.
 
+   2026: only B days from Dec 22 on are written (earlier days keep the hand entries); its balances are copied
+   into the portal's balances collection for My Info.
    The Sheet must be shared (Editor) with the functions' service account. A "Portal Sync" tab shows
    the last run and any B member with no card. */
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/";
-const CARDS = { 2027: "1x2erzyp2O1rR3bv3geY3FBWMnCR9TliMdJl5vinJufw" };
+/* one Google Sheet per year. from: first day the portal fills (earlier B days keep their hand entries).
+   balances: copy each member's balances from this year's cards into the portal (My Info). */
+const CARDS = {
+  2026: { id: "18kolR0WQRUH7rTBIPIBGZCpEoZ-iAJ5aVPg1e8ME4L4", from: "2026-12-22", balances: true },
+  2027: { id: "1x2erzyp2O1rR3bv3geY3FBWMnCR9TliMdJl5vinJufw", balances: false }
+};
+const cardsFor = y => { const c = CARDS[y]; return !c ? null : typeof c === "string" ? { id: c } : c; };
+/* the balance cells on each card: vacation hours/shifts (E23/H23), sick hours/shifts (T23/W23) read as row E23:W23,
+   and DE shifts this year (AJ16) */
+const BAL_ROW = "E23:W23", BAL_COL = { vacHours: 0, vacShifts: 3, sickHours: 15, sickShifts: 18 }, DE_CELL = "AJ16";
 const STATUS_TAB = "Portal Sync";
 const FIRST_ROW = 4;            /* January is row 4, December row 15 */
 const COLS = "B:AF";            /* day 1 is column B, day 31 column AF */
@@ -38,24 +49,24 @@ function codeFor(row, d, assignments) {
 }
 
 /* codes for every B member: Map name → { "YYYY-MM-DD": code } for each B day of the year up to `through` */
-function cardCodes(state, st, year, through) {
+function cardCodes(state, st, year, through, from) {
   const home = st.S().homeShift || "B", out = new Map();
   state.personnel.filter(p => p.name && p.shift === home).forEach(p => out.set(p.name, {}));
-  for (let d = `${year}-01-01`; d <= through && d <= `${year}-12-31`; d = st.addDays(d, 1)) {
+  for (let d = from && from > `${year}-01-01` ? from : `${year}-01-01`; d <= through && d <= `${year}-12-31`; d = st.addDays(d, 1)) {
     if (st.shiftOn(d) !== home) continue;
     st.staffFor(d).rows.filter(r => !r.inbound && out.has(r.name)).forEach(r => { out.get(r.name)[d] = codeFor(r, d, state.assignments || []); });
   }
   return out;
 }
 
-/* card tabs are named "Last, First"; portal names are "First Last" */
+/* card tabs are named "Last, First" (2027) or just "Last" (2026); portal names are "First Last" */
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
 function matchTabs(names, tabs) {
-  const cards = tabs.map(t => { const [last, first = ""] = t.split(","); return { t, last: norm(last), first: norm(first) }; }).filter(c => c.first);
+  const cards = tabs.map(t => { const [last, first = ""] = t.split(","); return { t, last: norm(last), first: norm(first) }; }).filter(c => c.last);
   const map = new Map(), missing = [];
   names.forEach(n => {
     const parts = n.trim().split(/\s+/), last = norm(parts.pop()), first = norm(parts.join(""));
-    let hit = cards.filter(c => c.last === last && c.first === first);
+    let hit = cards.filter(c => c.last === last && c.first && c.first === first);
     if (hit.length !== 1) hit = cards.filter(c => c.last === last);
     if (hit.length === 1) map.set(n, hit[0].t); else missing.push(n);
   });
@@ -88,12 +99,12 @@ const q = t => `'${t.replace(/'/g, "''")}'`;
 
 /* one run: read every matched card's grid in one call, write only the cards that changed in one call */
 async function syncCards(state, st, { year, through, fetchToken = token, call = api, now = new Date() }) {
-  const id = CARDS[year];
-  if (!id || through < `${year}-01-01`) return { skipped: true };
+  const card = cardsFor(year), id = card && card.id;
+  if (!id || through < `${year}-01-01` || (card.from && through < card.from)) return { skipped: true };
   const tok = await fetchToken();
   const meta = await call(tok, `${id}?fields=sheets.properties.title`);
   const tabs = meta.sheets.map(s => s.properties.title);
-  const codes = cardCodes(state, st, year, through);
+  const codes = cardCodes(state, st, year, through, card.from);
   const { map, missing } = matchTabs([...codes.keys()], tabs);
   const names = [...map.keys()];
   const range = n => `${q(map.get(n))}!B${FIRST_ROW}:AF${FIRST_ROW + 11}`;
@@ -106,12 +117,20 @@ async function syncCards(state, st, { year, through, fetchToken = token, call = 
   names.forEach((n, i) => { const m = mergeGrid(grids[i], codes.get(n)); if (m.changed) { boxes += m.changed; data.push({ range: range(n), values: m.grid }); } });
   if (!tabs.includes(STATUS_TAB)) await call(tok, `${id}:batchUpdate`, { requests: [{ addSheet: { properties: { title: STATUS_TAB } } }] });
   const stamp = now.toLocaleString("en-US", { timeZone: "America/Chicago" });
-  const status = [["Filled from the TFD District 4-B portal at 7:30 AM and 7:30 PM (Setup → Update cards now fills right away). B day boxes are set to the portal's code; edits there are replaced."],
+  const status = [[`Filled from the TFD District 4-B portal at 7:30 AM and 7:30 PM (Setup → Update cards now fills right away). B day boxes${card.from ? ` from ${card.from} on` : ""} are set to the portal's code; edits there are replaced.`],
     ["Last run", stamp], ["Through", through], ["Day boxes changed", boxes], ["Cards changed", data.length],
     ["B members with no card", missing.join(", ") || "None"]];
   data.push({ range: `${q(STATUS_TAB)}!A1:B6`, values: status.map(r => r.concat(Array(2 - r.length).fill(""))) });
   await call(tok, `${id}/values:batchUpdate`, { valueInputOption: "USER_ENTERED", data });
-  return { cards: data.length - 1, boxes, missing };
+  /* balances, read after the write so the card formulas include today's boxes */
+  let balances = null;
+  if (card.balances && names.length) {
+    const got = await call(tok, `${id}/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&${names.flatMap(n => [BAL_ROW, DE_CELL].map(c => "ranges=" + encodeURIComponent(`${q(map.get(n))}!${c}`))).join("&")}`);
+    const num = x => { if (x === "" || x == null) return null; x = Number(x); return Number.isFinite(x) ? Math.round(x * 100) / 100 : null; };
+    balances = new Map(names.map((n, i) => { const row = ((got.valueRanges[i * 2] || {}).values || [])[0] || [], de = (((got.valueRanges[i * 2 + 1] || {}).values || [])[0] || [])[0];
+      return [n, { ...Object.fromEntries(Object.entries(BAL_COL).map(([k, j]) => [k, num(row[j])])), deShifts: num(de) }]; }));
+  }
+  return { cards: data.length - 1, boxes, missing, balances };
 }
 
-module.exports = { syncCards, cardCodes, codeFor, matchTabs, mergeGrid, CARDS };
+module.exports = { syncCards, cardCodes, codeFor, matchTabs, mergeGrid, CARDS, cardsFor };
