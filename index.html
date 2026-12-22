@@ -166,21 +166,21 @@ details.co[open] summary{margin-bottom:10px}
 .mestrip{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 32px}
 .mestrip .mename{font-size:24px;white-space:nowrap}
 .mestrip .meabout{flex:1;margin-top:0;gap:10px}
-.mestrip .meabout div{flex:1 1 auto}
+.mestrip .meabout div{flex:1 1 0;min-width:fit-content}
 .mestrip .meabout b{font-size:18px;white-space:nowrap}
 .mestrip .meabout .k{font-size:12px}
 .mename .rk{font-size:22px;vertical-align:3px}
 @media (max-width:640px){.mestrip{display:block}.mestrip .meabout{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.meabout div{padding:8px 10px}.meabout div.wide{grid-column:1/-1}.meabout b,.mestrip .meabout b{font-size:17px;white-space:normal}.mename{font-size:22px}.mename .rk{font-size:18px}}
-.mebal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 8px}
+.mebal{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin:6px 0 8px}
 .mebal div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
 .mebal .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.mebal b{font-size:26px;line-height:1.15}
+.mebal b{font-size:22px;line-height:1.15;white-space:nowrap}
 .mebal small{color:var(--muted)}
 .mebal div.split{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:12px}
 .mebal div.split>div{display:flex;flex-direction:column;gap:2px;padding:0;border:0;border-radius:0}
 .mebal div.split>.r{align-items:flex-end;text-align:right}
-.mebal .pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
-.mebal b i{font-style:normal;font-size:15px;font-weight:500;color:var(--muted)}
+.mebal .pair{display:flex;flex-wrap:nowrap;align-items:baseline;gap:4px 14px}
+.mebal b i{font-style:normal;font-size:14px;font-weight:500;color:var(--muted)}
 @media (max-width:640px){.mebal{grid-template-columns:minmax(0,1fr)}.mebal b{font-size:18px;white-space:nowrap}.mebal b i{font-size:13px}.mebal .pair{flex-wrap:nowrap;gap:4px 12px}.mebal div.split{gap:8px}
   .meli .li{flex-wrap:nowrap}.meli .li>div:first-child{flex:1;min-width:0}.meli .ph{align-items:flex-start}.meli .ph .tools{flex-wrap:nowrap;flex-shrink:0;gap:6px}.meli .ph .btn{padding:4px 8px}}
 /* rank word next to a name (My Info), in the rank's color */
@@ -1189,11 +1189,12 @@ function vMe(){
   /* balances box */
   if (!(p.id in balCache)) loadBal(p.id);
   const bal = balCache[p.id], n2 = x => x == null ? "—" : (Math.round(x * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const shW = x => `<i>${x === 1 ? "shift" : "shifts"}</i>`;
   const balWhen = b => { const d = new Date(b.asOf); return `${MON[d.getMonth()]} ${d.getDate()} · ${pad(d.getHours())}${pad(d.getMinutes())}`; };
   const balHtml = bal ? `<div class="mebal">
-      <div class="split"><div><span class="k">Vacation - Balance</span><span class="pair"><b>${n2(bal.vacHours)} <i>hrs</i></b><b>${n2(bal.vacShifts)} <i>shifts</i></b></span></div>${bal.vacUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.vacUsedShifts)} <i>shifts</i></b></div>` : ""}</div>
-      <div class="split"><div><span class="k">Sick leave - Balance</span><span class="pair"><b>${n2(bal.sickHours)} <i>hrs</i></b><b>${n2(bal.sickShifts)} <i>shifts</i></b></span></div>${bal.sickUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.sickUsedShifts)} <i>shifts</i></b></div>` : ""}</div>
-      <div><span class="k">Duty exchange - Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.deShifts)} <i>shifts</i></b></div>
+      <div class="split"><div><span class="k">Vacation - Balance</span><span class="pair"><b>${n2(bal.vacHours)} <i>hrs</i></b><b>${n2(bal.vacShifts)} ${shW(bal.vacShifts)}</b></span></div>${bal.vacUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.vacUsedShifts)} ${shW(bal.vacUsedShifts)}</b></div>` : ""}</div>
+      <div class="split"><div><span class="k">Sick leave - Balance</span><span class="pair"><b>${n2(bal.sickHours)} <i>hrs</i></b><b>${n2(bal.sickShifts)} ${shW(bal.sickShifts)}</b></span></div>${bal.sickUsedShifts != null ? `<div class="r"><span class="k">Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.sickUsedShifts)} ${shW(bal.sickUsedShifts)}</b></div>` : ""}</div>
+      <div><span class="k">Duty exchange - Used in ${esc(String(bal.year || ""))}</span><b>${n2(bal.deShifts)} ${shW(bal.deShifts)}</b></div>
     </div><div class="hint">From the ${esc(String(bal.year || ""))} attendance card · as of ${balWhen(bal)}. Questions about a balance: ask an Admin.</div>`
     : bal === null || bal === undefined ? none("Loading balances…") : none("Balances aren't available yet.");
   let unread = 0; try { if (p.name === mine && typeof unreadCount === "function") unread = unreadCount(); } catch (e) {}
