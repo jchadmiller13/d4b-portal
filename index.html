@@ -1192,7 +1192,7 @@ function vMe(){
   const dxBy = nr && !nr.on && nr.status === "Duty exchange" ? (sfN.rows.find(r => r.dx && r.dxFor === p.name) || {}).name : "";
   const nsWhat = !nr ? "" : nr.on && nr.status === "On duty" ? (nr.moved ? "Temporary move" : "On duty") : nr.alt ? `${nr.status} · working` : nr.status;
   const nsNote = nr ? [nr.on && nr.moved ? `Moved from ${nr.moved}` : "", dxBy ? `${dxBy} is working for you` : ""].filter(Boolean).join(" · ") : "";
-  const nsTiles = nr ? [["Status", nsWhat], ["Company", nr.station], ["Unit", nr.unit], ["Riding position", nr.on ? nr.position : ""]].filter(([, v]) => v).map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("") : "";
+  const nsTiles = nr ? [["Status", nsWhat], ["Company", nr.station], ["Riding position", nr.on ? nr.position : ""]].filter(([, v]) => v).map(([k, v]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b></div>`).join("") : "";
   const nsHtml = `<section class="panel mestrip"><h3 class="mename mens">${nd === t ? "Today" : "Next shift"} · ${dowOf(nd)}, ${fmtShort(nd)}</h3>${nr ? `<div class="meabout">${nsTiles}</div>` : `<div class="hint">Not on ${esc(sfN.shift)} platoon that day.</div>`}${nsNote ? `<div class="hint" style="flex-basis:100%">${esc(nsNote)}</div>` : ""}</section>`;
   /* balances box */
   if (!(p.id in balCache)) loadBal(p.id);
