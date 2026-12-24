@@ -351,12 +351,12 @@ function unitsCol(inc){
 const lvlOf=t=>/^(I\/?C|IC)$/i.test(t.name)?'ic':/^(S\/O|PIO|EMS|Ops|Operations|Logistics|Plans|Liaison|Finance)\b/i.test(t.name)?'staff':'tac';
 function tileHtml(inc,t){
   const us=inc.units.filter(u=>u.at===t.id);
-  const late=!ctrlAt(inc)&&t.par&&now()-t.par>20*60000;
+  const stop=inc.closed||ctrlAt(inc),late=!stop&&t.par&&now()-t.par>20*60000;
   return`<div class="t ${lvlOf(t)} ${sel?'tgt':''}" data-act="tile" data-t="${t.id}">
      <div class="th"><h3>${esc(t.name)}</h3><button class="ib" data-act="tileadd" data-t="${t.id}" aria-label="Add a unit to ${esc(t.name)}" style="font-weight:800;color:var(--ink);font-size:20px">+</button><button class="ib" data-act="edittile" data-t="${t.id}" aria-label="Edit ${esc(t.name)}">✎</button></div>
      <input class="loc" id="loc-${t.id}" data-loc="${t.id}" value="${esc(t.loc)}" placeholder="Location / supervisor" aria-label="${esc(t.name)} location">
      <div class="chips">${us.map(u=>unitChip(u)).join('')}</div>
-     ${t.cmd||lvlOf(t)!=='tac'?'':`<div class="par">${us.length?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago':us.length?'No PAR yet':''}</span></div>`}
+     ${t.cmd||lvlOf(t)!=='tac'?'':`<div class="par">${us.length&&!inc.closed?`<button data-act="par" data-t="${t.id}">PAR</button>`:''}<span class="${late?'late':''}">${t.par?(stop?'Last PAR '+hm(t.par):'PAR '+hm(t.par)+' · <span data-since="'+t.par+'"></span> ago'):us.length&&!stop?'No PAR yet':''}</span></div>`}
     </div>`;
 }
 function boardCol(inc){
