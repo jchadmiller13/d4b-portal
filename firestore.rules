@@ -125,10 +125,40 @@ service cloud.firestore {
     }
 
 
+    // District training topics. Each day is two training entries (dtYYYYMMDDam, dtYYYYMMDDpm). The Captain named as lead may set the
+    // topic and location on their own days until the topic is confirmed. Confirming must save topicpicks/{topicId} in the same step,
+    // which can be created only once, so a topic is never confirmed for two days. Only Admins reopen (delete the pick).
+    match /training/{id} {
+      allow update: if editor() && resource.data.get('program', '') != '' && resource.data.get('lead', '') != '' && resource.data.lead == myName()
+        && resource.data.get('topicStatus', 'Open') != 'Confirmed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'category', 'location', 'topicId', 'topic', 'topicStatus', 'topicBy', 'topicAt'])
+        && request.resource.data.topicStatus in ['Open', 'Chosen', 'Confirmed']
+        && request.resource.data.title is string && request.resource.data.title.size() < 200
+        && request.resource.data.topic is string && request.resource.data.topic.size() < 120
+        && request.resource.data.topicId is string && request.resource.data.topicId.size() < 80
+        && request.resource.data.location is string && request.resource.data.location.size() <= 120
+        && (request.resource.data.topicStatus != 'Confirmed' || (request.resource.data.topicId != ''
+          && getAfter(/databases/$(database)/documents/topicpicks/$(request.resource.data.topicId)).data.day == resource.data.date
+          && getAfter(/databases/$(database)/documents/topicpicks/$(request.resource.data.topicId)).data.lead == myName()));
+    }
+    match /topicpicks/{t} {
+      allow read: if member();
+      allow create: if editor() && request.resource.data.keys().hasOnly(['sess', 'day', 'lead', 'at', 'by'])
+        && request.resource.data.lead == myName() && request.resource.data.by == email() && request.resource.data.sess is string
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'am')).data.lead == myName()
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'am')).data.date == request.resource.data.day
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'am')).data.topicId == t
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'am')).data.topicStatus == 'Confirmed'
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'pm')).data.topicId == t
+        && getAfter(/databases/$(database)/documents/training/$(request.resource.data.sess + 'pm')).data.topicStatus == 'Confirmed';
+      allow write: if admin();
+    }
+
+
     // Everything else (roster, staffing, training, assignments, reports, settings): members read, only Admins write.
     match /{coll}/{id} {
       allow read: if member() && !(coll in ['access', 'private', 'roic', 'logins', 'push', 'messages', 'msgreads', 'balances']);
-      allow write: if admin() && !(coll in ['access', 'private', 'roic', 'logins', 'push', 'vacations', 'cancels', 'scenarios', 'messages', 'msgreads', 'balances']);
+      allow write: if admin() && !(coll in ['access', 'private', 'roic', 'logins', 'push', 'vacations', 'cancels', 'scenarios', 'messages', 'msgreads', 'balances', 'topicpicks']);
     }
   }
 }
