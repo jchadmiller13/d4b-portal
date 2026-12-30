@@ -15,6 +15,9 @@
    attendanceCards 7:30 AM and 7:30 PM Central → fills B day boxes on the attendance card Google Sheet (attendance.js)
    attendanceNow  cardsync/run requestedAt set by an Admin (Setup → Update cards now) → the same fill, right away
 
+   vacSheetLeave / vacSheetRoster / vacSheetDaily  an approved leave or Roster group change, and 7:30 AM and 7:30 PM → ask for a vacation Sheet update
+   vacSheetRun    cardsync/vacsheet req went up → bring the vacation book Google Sheet in step with the portal (vacsheet.js)
+
    A member's alerts go to the email on their Roster entry, plus any sign-in (access/{email}) whose
    rosterName is that member's Roster name (for someone who signs in with a different email).
 
@@ -386,5 +389,48 @@ exports.attendanceNow = onDocumentWritten({ document: "cardsync/{id}", maxInstan
   if (event.params.id !== "run" || !after || !after.requestedAt || after.requestedAt === before.requestedAt) return;
   if (!(await once(event.id, "cards-now"))) return;
   await runCards("button");
+});
+
+/* vacation book Sheet: every reason to update it adds 1 to cardsync/vacsheet.req, and vacSheetRun does the work one run
+   at a time. A run covers every request made before it started, so a burst of changes doesn't cause a run for each. */
+const { syncBook, BOOKS } = require("./vacsheet");
+const VS = () => db.doc("cardsync/vacsheet");
+const askVacSheet = who => VS().set({ req: admin.firestore.FieldValue.increment(1), ...(who ? { who: admin.firestore.FieldValue.arrayUnion(who) } : {}) }, { merge: true });
+const inBook = v => !!v && v.status === "Approved" && Object.keys(BOOKS).some(y => [v.start, v.end, v.flexFrom].some(d => String(d || "").startsWith(y)) || (v.start < `${y}-01-01` && (v.end || "") > `${y}-12-31`));
+exports.vacSheetLeave = onDocumentWritten("vacations/{id}", async event => {
+  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
+  if (!inBook(before) && !inBook(after)) return;
+  const h = historyEntry(before, after, event.params.id, Date.parse(event.time) || Date.now());
+  if (h) await askVacSheet(h.byName || h.by ? { member: h.member, by: h.byName || h.by } : null);
+});
+exports.vacSheetRoster = onDocumentWritten("personnel/{id}", async event => {
+  const before = snapData(event.data && event.data.before), after = snapData(event.data && event.data.after);
+  if (["name", "shift", "csGroup", "slotExempt"].some(k => String(val(before, k)) !== String(val(after, k)))) await askVacSheet(null);
+});
+exports.vacSheetDaily = onSchedule({ schedule: "30 7,19 * * *", timeZone: TZ, retryCount: 0 }, async () => { await askVacSheet(null); });
+exports.vacSheetRun = onDocumentWritten({ document: "cardsync/{id}", maxInstances: 1, concurrency: 1, timeoutSeconds: 120 }, async event => {
+  const before = snapData(event.data && event.data.before) || {}, after = snapData(event.data && event.data.after);
+  if (event.params.id !== "vacsheet" || !after || !after.req || after.req === before.req) return;
+  const job = await db.runTransaction(async tx => {
+    const cur = snapData(await tx.get(VS())) || {};
+    if ((cur.handled || 0) >= after.req) return null;   /* a run that started after this request already covered it */
+    tx.set(VS(), { handled: cur.req, who: [], allowBig: false }, { merge: true });
+    return cur;
+  });
+  if (!job) return;
+  let out;
+  try {
+    const state = await loadState(), st = makeStaffing(state), today = st.today(), results = [];
+    for (const year of Object.keys(BOOKS).map(Number).filter(y => y >= +today.slice(0, 4))) {
+      const r = await syncBook(state, st, { year, today, live: job.mode === "live", allowBig: job.allowBig === true, who: job.who || [] });
+      results.push({ year, ...r, list: (r.list || []).slice(0, 100) });
+      logger.info("vacation-sheet", { year, changes: r.changes, written: r.written, stopped: r.stopped });
+    }
+    out = { doneAt: Date.now(), error: results.map(r => r.stopped).filter(Boolean).join("; "), results };
+  } catch (e) {
+    out = { doneAt: Date.now(), error: `Update failed: ${String(e && e.message || e).slice(0, 200)}` };
+    logger.error("vacation-sheet", { error: String(e && e.message || e) });
+  }
+  await VS().set(out, { merge: true });
 });
 if (process.env.D4B_TEST) exports._t = { historyEntry, messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };

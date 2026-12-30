@@ -1,7 +1,7 @@
 /* TFD District 4-B · Upload vacation book (Admins, Setup tab)
    Reads the yearly District 4-B vacation book workbook (one sheet per month). Each B day is a block:
-   the date, the weekday, the City Shift Group number, then 8 lines of names in book order
-   (lines 1-6 are the vacation slots, 7-8 the alternates; "A/B/C" on a line is read left to right),
+   the date, the weekday, the City Shift Group number, then 8 or more lines of names in book order
+   (lines 1-6 are the vacation slots, the rest alternates; "A/B/C" on a line is read left to right),
    then the group-off names, which are skipped.
    Saving writes, for that year only:
      - config/vacbook.days[date] = names in book order (this decides slots and alternates), and
@@ -9,7 +9,7 @@
    Uploading the same year again replaces only what an earlier book upload made; leave entered by hand stays. */
 (function(){
 const VB = { plan:null };
-const NAME_ROWS = 8;               // lines of names under each date (6 slots + 2 alternate lines)
+const NAME_ROWS = 8;               // fewest lines of names under each date (6 slots + 2 alternate lines)
 const pad2 = n => String(n).padStart(2, "0");
 
 /* ---------- reading the workbook ---------- */
@@ -21,17 +21,23 @@ function isoOf(v){
 }
 const text = v => v === null || v === undefined ? "" : String(v).replace(/ /g, " ").trim();
 
-/* sheets: [{ name, rows: [[cell, ...], ...] }] (rows as read with header:1). Returns blocks: [{ date, sheet, group, lines:[string x8] }] */
+/* sheets: [{ name, rows: [[cell, ...], ...] }] (rows as read with header:1). Returns blocks: [{ date, sheet, group, lines:[string x8 or more] }] */
 function readBlocks(sheets){
-  const blocks = [];
+  const blocks = [], blankRow = r => !(r || []).some(c => text(c));
   for (const sh of sheets){
-    const rows = sh.rows || [];
-    rows.forEach((r, ri) => (r || []).forEach((c, ci) => {
-      const date = isoOf(c); if (!date) return;
-      const at = k => { const row = rows[ri + k] || []; return row[ci]; };
-      const lines = []; for (let k = 3; k < 3 + NAME_ROWS; k++) lines.push(text(at(k)));
-      blocks.push({ date, sheet: sh.name, group: Number(at(2)) || null, lines });
-    }));
+    const rows = sh.rows || [], heads = rows.map((r, i) => i).filter(i => (rows[i] || []).some(isoOf));
+    heads.forEach((ri, k) => {
+      /* the group-off names are the last 3 lines of the block; every line above them is vacation (some months have more than 8) */
+      let last = (k + 1 < heads.length ? heads[k + 1] : rows.length) - 1;
+      while (last > ri && blankRow(rows[last])) last--;
+      const count = Math.max(NAME_ROWS, last - 3 - (ri + 3) + 1);
+      (rows[ri] || []).forEach((c, ci) => {
+        const date = isoOf(c); if (!date) return;
+        const at = n => (rows[ri + n] || [])[ci];
+        const lines = []; for (let n = 3; n < 3 + count; n++) lines.push(text(at(n)));
+        blocks.push({ date, sheet: sh.name, group: Number(at(2)) || null, lines });
+      });
+    });
   }
   return blocks.sort((a, b) => a.date.localeCompare(b.date));
 }
