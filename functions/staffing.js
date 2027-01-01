@@ -10,7 +10,7 @@ const dnum = s => { const [y,m,d] = String(s).split("-").map(Number); return Dat
 const fromNum = n => { const t = new Date(n * 864e5); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth()+1)}-${pad(t.getUTCDate())}`; };
 const addDays = (s, n) => fromNum(dnum(s) + n);
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s||""));
-const DEFAULTS = { battalion:"TFD District 4-B", shifts:["A","B","C"], shiftAnchor: today(), stations:[], maxOff:3, homeShift:"", kelly:null, reqMonths:{ physical:12, pat:12, hazmat:12, refresher:12 } };
+const DEFAULTS = { battalion:"TFD District 4-B", shifts:["A","B","C"], shiftAnchor: today(), stations:[], combos:[], maxOff:3, homeShift:"", kelly:null, reqMonths:{ physical:12, pat:12, hazmat:12, refresher:12 } };
 const S = () => { const o = { ...DEFAULTS, ...(state.settings || {}) }; o.reqMonths = { ...DEFAULTS.reqMonths, ...(o.reqMonths||{}) }; return o; };
 const shifts = () => S().shifts.length ? S().shifts : ["A","B","C"];
 const stationNames = () => S().stations.map(s => s.name);
@@ -105,7 +105,11 @@ function staffFor(d){
   if (stray.length) st.push({ name:"No company set", min:0, rows:stray, on:stray.filter(x=>x.on).length });
   const order = { "FD-05":0, "FD-04":1, "FD-03":2, "FD-02":3, "FD-01":4 };
   st.forEach(s => s.rows.sort((a,b) => (a.unit||"").localeCompare(b.unit||"") || (order[a.rank]??9)-(order[b.rank]??9)));
-  return { shift:sh, kg, rows, stations:st, onDuty:rows.filter(r=>r.on).length, minTotal:S().stations.reduce((a,s)=>a+(+s.min||0),0) };
+  /* companies that share a minimum (Station 24: Engine 24 and Ladder 24 need 7 between them). short = members still needed
+     once each company is at its own minimum, so a company's shortage and its station's shortage add up and never count twice */
+  const combos = (S().combos || []).map(c => { const cs = st.filter(s => c.companies.includes(s.name)), sum = f => cs.reduce((a,s) => a + f(s), 0), m = s => +s.min||0;
+    return { ...c, on:sum(s => s.on), short:Math.max(0, c.min - sum(s => Math.max(s.on, m(s)))), extra:Math.max(0, c.min - sum(m)) }; });
+  return { shift:sh, kg, rows, stations:st, onDuty:rows.filter(r=>r.on).length, minTotal:S().stations.reduce((a,s)=>a+(+s.min||0),0) + combos.reduce((a,c)=>a+c.extra,0), combos };
 }
 
 /* Approved leave on a day, in vacation-book order: the first maxOff are off, the rest are alternates */

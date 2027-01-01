@@ -190,13 +190,16 @@ function nextShift(st) {
   for (let i = 1; i <= 10; i++) { const d = st.addDays(t, i); if (st.shiftOn(d) === home) return d; }
   return null;
 }
-/* companies below minimum on day d: { "Engine 19": 1, ... } (how many short) */
+/* companies and shared stations below minimum on day d: { "Engine 19": 1, "Station 24": 1, ... } (how many short) */
 function shortOn(st, d) {
   const out = {};
-  for (const s of st.staffFor(d).stations) {
+  const sf = st.staffFor(d);
+  for (const s of sf.stations) {
     const min = +s.min || 0;
     if (s.name !== "No company set" && s.on < min) out[s.name] = min - s.on;
   }
+  /* stations whose companies share a minimum (Station 24) */
+  for (const c of sf.combos) if (c.short) out[c.name] = c.short;
   return out;
 }
 const shortText = m => Object.entries(m).map(([c, n]) => `${c} short ${n}`).join(", ");
