@@ -20,7 +20,7 @@ const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/";
    balances: copy each member's balances from this year's cards into the portal (My Info). */
 const CARDS = {
   2026: { id: "18kolR0WQRUH7rTBIPIBGZCpEoZ-iAJ5aVPg1e8ME4L4", from: "2026-12-22", balances: true },
-  2027: { id: "1x2erzyp2O1rR3bv3geY3FBWMnCR9TliMdJl5vinJufw", balances: false }
+  2027: { id: "1x2erzyp2O1rR3bv3geY3FBWMnCR9TliMdJl5vinJufw", balances: true }
 };
 const cardsFor = y => { const c = CARDS[y]; return !c ? null : typeof c === "string" ? { id: c } : c; };
 /* the balance cells on each card, read as the block E21:W23: vacation hours/shifts (E23/H23), sick hours/shifts (T23/W23),

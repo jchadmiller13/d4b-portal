@@ -79,7 +79,8 @@ function layout({ slots, alts }, n) {
   }
   return lines.concat(Array(n - lines.length).fill(""));
 }
-const flat = lines => lines.flatMap(l => l.split("/")).map(text).filter(Boolean);
+/* a "/" between names splits them; the one in a flex date (1/20) doesn't */
+const flat = lines => lines.flatMap(l => l.split(/(?<!\d)\/|\/(?!\d)/)).map(text).filter(Boolean);
 
 /* the 3 City Shift lines: members keep the line they're on, newcomers take the open ones (highest rank first).
    Flexed away: "Blount flex to 1/14". Flexed in: added to the first line, "Keim/Blount". */
