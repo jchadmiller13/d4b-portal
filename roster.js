@@ -63,14 +63,14 @@ function parseRoster(sheets){
   if (!findSheet(sheets, "D4B COs")) throw new Error("This doesn't look like the District 4-B Master Roster: there's no \"D4B COs\" sheet.");
   const cs = {}; for (const r of body(sheets, "D4B CS")) cs[cv(r[0]).toLowerCase()+"|"+cv(r[1]).toLowerCase()] = r;
   const M = idx(sheets,"Master",5,6,7), INFO = idx(sheets,"Info",0,1,2), EMS = idx(sheets,"EMS Refresher",0,1), PHY = idx(sheets,"Physicals ",0,1,2),
-        REC = idx(sheets,"Recordables",0,1,4), T2 = t2Index(sheets), HIRE = idx(sheets,"Hire Date",0,1,6);
+        REC = idx(sheets,"Recordables",0,1,4), HIRE = idx(sheets,"Hire Date",0,1,6);
   const out = [];
   for (const r of body(sheets, "D4B COs")){
     const last = cv(r[0]), first = cv(r[1]), unit = cv(r[2]), rank = cv(r[3]);
     if (!last && !first) continue;
     const g = cs[last.toLowerCase()+"|"+first.toLowerCase()];
     const rc = g ? roicOf(g[2]) : "";
-    const m = M(rc,last,first), inf = INFO(rc,last,first), e = EMS(rc,last,first), p = PHY(rc,last,first), rec = REC(rc,last,first), t = T2(last,first,unit), h = HIRE(rc,last,first);
+    const m = M(rc,last,first), inf = INFO(rc,last,first), e = EMS(rc,last,first), p = PHY(rc,last,first), rec = REC(rc,last,first), h = HIRE(rc,last,first);
     const name = m && cv(m[4]) ? cv(m[4]) : `${first} ${last}`.trim();
     let d = { name, first, last, rank, unit, station: company(unit), shift:"B",
       csGroup: g ? cv(g[3]) : "", roic: rc,
@@ -82,7 +82,7 @@ function parseRoster(sheets){
       physical: p ? cv(p[4]) : "", physicalSched: p ? cv(p[6]) : "", physicalTime: p && cv(p[7]) ? cv(p[7]).padStart(4,"0") : "",
       mandatory: rec ? cv(rec[7]) : "", pfa: rec ? cv(rec[8]) : "", pat: rec ? cv(rec[9]) : "", ppe: rec ? cv(rec[10]) : "",
       hazmat: rec ? cv(rec[11]) : "", doTraining: rec ? cv(rec[17]) : "" };
-    if (t){ d.t2 = t.t2; d.t2Need = t.need || 192; if (t.target !== null) d.t2Target = t.target; if (t.asOf) d.t2AsOf = t.asOf; }
+    /* T2 hours no longer come from this workbook: since Jan 2027 the portal reads them from the "ISO T2 Hours" Google Sheet (functions/t2hours.js) */
     d = Object.fromEntries(Object.entries(d).filter(([k,v]) => v !== ""));
     out.push(d);
   }

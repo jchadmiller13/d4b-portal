@@ -436,4 +436,47 @@ exports.vacSheetRun = onDocumentWritten({ document: "cardsync/{id}", maxInstance
   }
   await VS().set(out, { merge: true });
 });
+/* T2 hours: every evening at 9:15 PM Central, and when an Admin taps Setup → Update T2 hours now (writes
+   cardsync/t2.requestedAt), read the "ISO T2 Hours <year>" Google Sheet and save each B member's T2 hours and the
+   target to date on their personnel record (see t2hours.js). Only changed records are written. The result goes to
+   cardsync/t2 (doneAt, message, error, lists of names that didn't match) for the Setup panel. */
+const { readT2 } = require("./t2hours");
+const T2_KEYS = ["t2", "t2Target", "t2AsOf", "t2Need", "t2Src"];
+async function runT2(source) {
+  let out;
+  try {
+    const personnel = docs(await db.collection("personnel").get());
+    const settings = snapData(await db.doc("config/settings").get()) || {};
+    const home = settings.homeShift || "B", people = personnel.filter(p => p.name && (p.shift || "") === home);
+    const today = chicagoDate(0), r = await readT2(people, { today });
+    if (r.skipped) out = { doneAt: Date.now(), source, error: "", message: `No T2 Sheet is set up for ${r.year}`, notOnPortal: [], notOnSheet: [], bad: [] };
+    else {
+      const changed = people.filter(p => r.updates.has(p.id) && T2_KEYS.some(k => String(p[k] ?? "") !== String(r.updates.get(p.id)[k] ?? "")));
+      for (let i = 0; i < changed.length; i += 400) {
+        const b = db.batch();
+        changed.slice(i, i + 400).forEach(p => b.set(db.doc(`personnel/${p.id}`), r.updates.get(p.id), { merge: true }));
+        await b.commit();
+      }
+      const extra = [r.notOnPortal.length ? `not on the Roster: ${r.notOnPortal.join(", ")}` : "", r.notOnSheet.length ? `not on the Sheet: ${r.notOnSheet.join(", ")}` : "", r.bad.length ? `hours not a number: ${r.bad.join(", ")}` : ""].filter(Boolean);
+      out = { doneAt: Date.now(), source, error: "", updated: changed.length, matched: r.updates.size, target: r.target, asOf: r.asOf,
+        notOnPortal: r.notOnPortal, notOnSheet: r.notOnSheet, bad: r.bad,
+        message: `${r.updates.size} members read, ${changed.length} changed · target ${r.target} by ${r.asOf || "Jan 31"}${extra.length ? ` · ${extra.join(" · ")}` : ""}` };
+    }
+    logger.info("t2-hours", { source, matched: out.matched, updated: out.updated, notOnPortal: out.notOnPortal, notOnSheet: out.notOnSheet });
+  } catch (e) {
+    out = { doneAt: Date.now(), source, message: "", error: `T2 update failed: ${String(e && e.message || e).slice(0, 200)}` };
+    logger.error("t2-hours", { source, error: String(e && e.message || e) });
+  }
+  await db.doc("cardsync/t2").set(out, { merge: true });
+  return out;
+}
+exports.t2Daily = onSchedule({ schedule: "15 21 * * *", timeZone: TZ, retryCount: 0 }, async () => { await runT2("schedule"); });
+exports.t2Now = onDocumentWritten({ document: "cardsync/{id}", maxInstances: 1 }, async event => {
+  const before = snapData(event.data && event.data.before) || {}, after = snapData(event.data && event.data.after);
+  /* only a new request on cardsync/t2; the function's own write back (doneAt) changes nothing here */
+  if (event.params.id !== "t2" || !after || !after.requestedAt || after.requestedAt === before.requestedAt) return;
+  if (!(await once(event.id, "t2-now"))) return;
+  await runT2("button");
+});
+
 if (process.env.D4B_TEST) exports._t = { historyEntry, messageText, companyChanges, officersFor, nextShift, shortOn, dayLabel, short, range, leaveWhat, cancelWhen, decided, isNewRequest, chicagoDate };
