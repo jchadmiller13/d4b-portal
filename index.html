@@ -1237,8 +1237,9 @@ function vMe(){
 }
 function vRequirements(){
   const m = S().reqMonths, cos = ["All", ...stationNames()];
-  const list = state.personnel.filter(p => reqCo === "All" || p.station === reqCo).sort(byCompany);
-  const all = state.personnel;
+  /* only members on the tracked platoon; someone who has left it (platoon cleared on the Roster) isn't listed or counted */
+  const all = state.personnel.filter(p => !S().homeShift || p.shift === S().homeShift);
+  const list = all.filter(p => reqCo === "All" || p.station === reqCo).sort(byCompany);
   const cnt = (fn) => all.filter(fn).length;
   const physOver = cnt(p => physStat(p).k === "over" && !physStat(p).sch), physSch = all.filter(p => physStat(p).sch).sort((a,b)=>a.physicalSched.localeCompare(b.physicalSched));
   const patOver = cnt(p => p.mandatory !== "No" && ["over","none"].includes(reqStat(p.pat, m.pat).k));
